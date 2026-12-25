@@ -1,5 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name" translatable="false">Smart Sync for Watches</string>
+    <string name="battery_level">Battery level</string>
     <string name="events">Events</string>
     <string name="manual" translatable="false">Manual</string>
     <string name="alarms">Alarms</string>
@@ -26,6 +27,8 @@
 
     <string name="info">Info</string>
     <string name="daily">Daily</string>
+    <string name="today">Today</string>
+    <string name="hourly">Hourly</string>
 
     <string name="watch_alarms">Watch Alarms</string>
     <string name="signal_chime">Signal (chime)</string>
@@ -93,11 +96,8 @@
     <string name="find_phone">Find Phone</string>
     <string name="set_reminders">Set Reminders from\nGoogle Calendar</string>
 
-    <string name="voice_command" translatable="false">Tell me what to do</string>
-    <string name="listening" translatable="false">Listening…</string>
+    <string name="voice_commands_disabled" translatable="false">Voice commands will be disabled</string>
     <string name="voice_recognition_unavailable" translatable="false">Voice recognition unavailable</string>
-    <string name="command_not_understood" translatable="false">Sorry, I didn\'t understand that</string>
-    <string name="action_disabled" translatable="false">Action \"%1$s\" is turned off</string>
     <string name="voice_command_info_title" translatable="false">Voice Commands</string>
     <string name="voice_command_info" translatable="false"><![CDATA[
         Control your watch using natural speech (English only).
@@ -174,6 +174,18 @@
     <string name="apierror_ensure_the_official_g_shock_app_is_not_running">ApiError! Ensure the official manufacturer app is not running.</string>
     <string name="bluetooth_is_not_enabled">Bluetooth is not enabled.</string>
     <string name="disconnected_due_to_inactivity">Disconnected due to inactivity.</string>
+    <string name="waiting_for_watch" translatable="false">Waiting for %1$s... press its connect button</string>
+    <string name="watch_options" translatable="false">Watch options</string>
+    <string name="watch_status_connected" translatable="false">Connected</string>
+    <string name="watch_status_waiting" translatable="false">Waiting</string>
+    <string name="watch_status_not_connected" translatable="false">Not connected</string>
+    <string name="keep_connected_in_background" translatable="false">Keep connected in background</string>
+    <string name="keep_connected_info" translatable="false">Accepts the watch\'s own reconnects, also after the app restarts, and never disconnects it for inactivity. One watch at a time.</string>
+    <string name="keep_connected_turns_off" translatable="false">Turns off Keep connected for %1$s</string>
+    <string name="forget_watch" translatable="false">Forget this watch</string>
+    <string name="link_reconnecting" translatable="false">Reconnecting...</string>
+    <string name="watches" translatable="false">Watches</string>
+    <string name="link_lost" translatable="false">Watch disconnected</string>
     <string name="when_found_lift_phone_to_stop_ringing">When found, lift phone to stop ringing</string>
     <string name="voice_assistant_not_available_on_this_device">Voice Assistant not available on this device!</string>
     <string name="cannot_go_to_next_track">Cannot go to Next Track!</string>
@@ -199,17 +211,42 @@
     <string name="cover_hold_to_unlock">Hold to unlock</string>
     <string name="cover_connected">Connected</string>
 
+    <string name="ocw_s400_connect_instruction">To connect, hold (A) for 2.5 s</string>
+    <string name="ocw_s7000_connect_instruction">To connect, hold (B) for 2.5 s, until the second hand points to [C]</string>
     <string name="find_phone_instruction">To run actions, start the \"Find Phone\" function on the watch</string>
     <string name="actions_saved">Actions Saved</string>
     <string name="press_and_hold_connection_button_to_continue">Press and hold the CONNECTION button (usually BOTTOM-LEFT) on your watch for 3 seconds to pair.</string>
     <string name="looking_for_a_device">Looking for a device.</string>
     <string name="add_watch">Add Watch</string>
 
-    <string name="your_weight">Your Weight</string>
+    <string name="profile">Profile</string>
+    <string name="exercise_profile">Exercise Profile</string>
+    <string name="step_goal">Step Goal</string>
+    <string name="save">Save</string>
     <string name="clear_history">Clear History</string>
 
     <!-- Pairing error messages -->
     <string name="pairing_failed_generic" translatable="false">Pairing failed: %1$s. Please try again.</string>
     <string name="pairing_activity_finishing" translatable="false">Cannot start pairing: Activity is closing. Please try again.</string>
 
+    <string name="exercise_profile_read_failed">Couldn\'t read the watch\'s exercise profile. Change not saved.</string>
+    <string name="health">Health</string>
+    <string name="alarm_send_failed" translatable="false">Couldn\'t save alarms to the watch.</string>
+    <string name="lifelog">LifeLog</string>
+    <string name="steps_today">Steps today</string>
+    <string name="goal">Goal</string>
+    <string name="steps_by_hour">Steps by hour</string>
+    <string name="notes">Notes</string>
+    <string name="walking">Walking</string>
+    <string name="cycling">Cycling</string>
+    <string name="active_time">Active time</string>
+    <string name="set_up_watch">Allow connection</string>
+    <string name="card_steps">Steps</string>
+    <string name="health_log_none">No logs yet.</string>
+    <string name="loading_lifelog_short">Loading LifeLog</string>
+    <string name="updating">Updating...</string>
+    <string name="navigate_up">Navigate up</string>
+    <string name="allow_connection_info">Turn this on to allow the watch to connect. The switch turns off again after one connection, because this watch tries to connect all the time. To connect, choose Connect from the watch menu. Some watches connect automatically once the switch is on, and that can take a while.</string>
+    <string name="last_connected_watch">Last connected watch</string>
+    <string name="remove_watch">Remove watch</string>
 </resources>

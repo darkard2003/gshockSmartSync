@@ -19,7 +19,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
-import org.avmedia.gshockGoogleSync.core.ui.SnackbarController
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
 import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
@@ -27,7 +29,6 @@ import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 import org.avmedia.gshockGoogleSync.ui.common.PopupMessageReceiver
 import org.avmedia.gshockGoogleSync.utils.BluetoothHelper
 import org.avmedia.gshockGoogleSync.utils.CheckPermissions
-import org.avmedia.gshockGoogleSync.utils.CrashReportHelper
 import timber.log.Timber
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -39,27 +40,51 @@ class MainActivity : ComponentActivity() {
     lateinit var watchFeatureManager: IWatchFeatureManager
 
     @Inject
-    lateinit var snackbarController: SnackbarController
+    lateinit var pluginHub: org.avmedia.gshockGoogleSync.plugins.PluginHub
+
+    /** The plugins' permission requests, one at a time: each answer goes back to the plugin that asked. */
+    private val pluginAsks = org.avmedia.gshockGoogleSync.plugins.PermissionQueue<org.avmedia.gshockGoogleSync.plugins.PluginHub.PermissionRequest>()
 
     private val application: GShockApplication
         get() = applicationContext as GShockApplication
     private lateinit var bluetoothHelper: BluetoothHelper
 
+    override fun onResume() {
+        super.onResume()
+        // A permission granted or revoked in the system settings shows when the app is back in front.
+        pluginHub.refreshPermissions()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-
-        // Setup global exception handler to catch crashes
         setupGlobalExceptionHandler()
-
         enableEdgeToEdge()
-
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val requestBluetoothLauncher =
             registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                 bluetoothHelper.handleBluetoothResult(result.resultCode)
             }
+
+        // Plugins' permissions: only the activity can ask (runtime permissions, or a plugin's own screen such as Health Connect's).
+        lateinit var ask: (org.avmedia.gshockGoogleSync.plugins.PluginHub.PermissionRequest) -> Unit
+        val answered = {
+            val (done, next) = pluginAsks.answered()
+            done?.let { pluginHub.permissionsAnswered(it.pluginId) }
+            next?.let(ask)
+        }
+        val pluginPermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answered() }
+        val pluginPermissionScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { answered() }
+        ask = { r ->
+            runCatching { if (r.intent != null) pluginPermissionScreen.launch(r.intent) else pluginPermissions.launch(r.permissions.toTypedArray()) }
+                .onFailure { answered() }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                pluginHub.permissionRequests.collect { r -> pluginAsks.offer(r)?.let(ask) }
+            }
+        }
 
         bluetoothHelper =
             BluetoothHelper(
@@ -68,7 +93,7 @@ class MainActivity : ComponentActivity() {
                 requestBluetooth = requestBluetoothLauncher,
                 onBluetoothEnabled = {},
                 onBluetoothNotEnabled = {
-                    AppSnackbar(this.getString(R.string.bluetooth_is_not_enabled))
+                    AppSnackbar(getString(R.string.bluetooth_is_not_enabled))
                     Executors.newSingleThreadScheduledExecutor()
                         .schedule({ finish() }, 3L, TimeUnit.SECONDS)
                 }
@@ -92,8 +117,6 @@ class MainActivity : ComponentActivity() {
                         if (isInitialized) {
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
-                                // 2. Tell the Scaffold NOT to protect the status/nav bar areas
-                                // This allows your background to flow behind them.
                                 contentWindowInsets =
                                     androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)
                             ) { contentPadding ->
@@ -101,12 +124,8 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxSize(),
                                     color = MaterialTheme.colorScheme.background
                                 ) {
-                                    // Note: If AppContainer uses 'contentPadding', it will still
-                                    // push content away from edges. To take over the WHOLE screen,
-                                    // you can pass 'PaddingValues(0.dp)' or ignore it inside the
-                                    // AppContainer.
-                                    application.AppContainer(contentPadding)
-                                    PopupMessageReceiver(snackbarController = snackbarController)
+                                    AppNavigationHost(contentPadding)
+                                    PopupMessageReceiver()
                                 }
                             }
                         }
@@ -116,23 +135,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Setup global exception handler to catch and log all uncaught exceptions */
     private fun setupGlobalExceptionHandler() {
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
 
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
-                CrashReportHelper.logCrash(
-                    this,
-                    throwable,
-                    "Uncaught exception on thread: ${thread.name}"
-                )
+                Timber.e(throwable, "Uncaught exception on thread: ${thread.name}")
             } catch (e: Exception) {
-                // If crash logging fails, at least log to Timber
-                Timber.e(e, "Failed to log crash")
+                Timber.e(e, "Failed to log uncaught exception")
             } finally {
-                // Call the default handler to let the system handle the crash
                 defaultHandler?.uncaughtException(thread, throwable)
             }
         }

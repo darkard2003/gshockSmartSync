@@ -1,152 +1,260 @@
 package org.avmedia.gshockGoogleSync.ui.others
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.avmedia.gshockGoogleSync.R
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
-fun WatchShowcase(
-    imageResId: Int,
-    isAlwaysConnected: Boolean,
+fun WatchImageWithOverlay(
     modifier: Modifier = Modifier,
+    imageResId: Int = R.drawable.gw_b5600,
+    arrowsVerticalPosition: Float = 0.55f
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-    ) {
+    var isAnimating by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(5000)
+        isAnimating = false
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "arrow fade")
+    val arrowAlpha by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isAnimating) 0.2f else 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1000),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "arrow opacity"
+    )
+
+    BoxWithConstraints(modifier = modifier) {
+        val screenHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
+        val arrowPositionPx = screenHeightPx * arrowsVerticalPosition
+        val textOffsetPx = arrowPositionPx * 0.45f + with(LocalDensity.current) { 40.dp.toPx() }
+        val textOffsetDp = with(LocalDensity.current) { textOffsetPx.toDp() }
+        val horizontalPadding = 16.dp
+
+        Image(
+            painter = painterResource(id = imageResId),
+            contentDescription = "Watch Image",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit
+        )
+
+        OverlayText(
+            text = stringResource(
+                R.string.press_and_hold_for_3_seconds
+            ),
+
+            alignment = Alignment.BottomStart,
+            verticalOffset = textOffsetDp,
+            horizontalPadding = horizontalPadding
+        )
+
+        OverlayText(
+            text = stringResource(
+                R.string.short_press_to_run_actions
+            ),
+            alignment = Alignment.BottomEnd,
+            verticalOffset = textOffsetDp,
+            horizontalPadding = horizontalPadding
+        )
+
+        ArrowsOverlay(
+            arrowAlpha = arrowAlpha,
+            arrowsVerticalPosition = arrowsVerticalPosition
+        )
+    }
+}
+
+private val REMINDER_BLOCK_HEIGHT = 80.dp
+
+@Composable
+fun WatchImageWithOverlayAlwaysConnected(
+    modifier: Modifier = Modifier,
+    imageResId: Int = R.drawable.gw_b5600,
+    instructionResId: Int = R.string.find_phone_instruction,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val painter = painterResource(id = imageResId)
+
+        // The picture is drawn centred ("Fit"), so its top edge depends on its proportions.
+        // Work it out, so the reminder can sit directly above it without moving the picture.
+        val intrinsic = painter.intrinsicSize
+        val drawnHeight: Dp =
+            if (intrinsic.width > 0f && intrinsic.height > 0f) {
+                minOf(maxHeight.value, maxWidth.value * intrinsic.height / intrinsic.width).dp
+            } else {
+                maxHeight
+            }
+        val pictureTop = (maxHeight - drawnHeight) / 2
+
+        // Background watch image, exactly as before
+        Image(
+            painter = painter,
+            contentDescription = "Watch Image",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit
+        )
+
+        // Reminder, bottom-aligned in a block that ends where the picture starts
         Box(
             modifier = Modifier
-                .weight(1f, fill = false)
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.Center,
+                .height(REMINDER_BLOCK_HEIGHT)
+                .offset(y = pictureTop - REMINDER_BLOCK_HEIGHT)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.BottomCenter
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.86f)
-                    .aspectRatio(1f)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
-                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.15f),
-                                MaterialTheme.colorScheme.background,
-                            )
-                        )
-                    )
+            Text(
+                text = stringResource(instructionResId),
+                color = Color.Red,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                lineHeight = 24.sp,
+                textAlign = TextAlign.Center
             )
-
-            Image(
-                painter = painterResource(id = imageResId),
-                contentDescription = "Watch Image",
-                modifier = Modifier
-                    .fillMaxWidth(0.82f)
-                    .padding(12.dp),
-                contentScale = ContentScale.Fit,
-            )
-        }
-
-        if (isAlwaysConnected) {
-            GuidePill(
-                icon = Icons.AutoMirrored.Rounded.BluetoothSearching,
-                title = "Always Connected",
-                description = stringResource(R.string.find_phone_instruction),
-                modifier = Modifier.fillMaxWidth(),
-                centered = true,
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                GuidePill(
-                    icon = Icons.Rounded.TouchApp,
-                    title = "Lower-left button",
-                    description = stringResource(R.string.press_and_hold_for_3_seconds).replace("\n", " "),
-                    modifier = Modifier.weight(1f),
-                )
-                GuidePill(
-                    icon = Icons.Rounded.Bolt,
-                    title = "Lower-right button",
-                    description = stringResource(R.string.short_press_to_run_actions).replace("\n", " "),
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun GuidePill(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    modifier: Modifier = Modifier,
-    centered: Boolean = false,
+fun OverlayText(
+    text: String,
+    alignment: Alignment,
+    verticalOffset: Dp,
+    horizontalPadding: Dp
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(
+                start = if (alignment == Alignment.BottomStart) horizontalPadding else 0.dp,
+                end = if (alignment == Alignment.BottomEnd) horizontalPadding else 0.dp,
+                bottom = verticalOffset
+            ),
+        contentAlignment = alignment
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = if (centered) TextAlign.Center else TextAlign.Start,
-            )
-        }
+        Text(
+            text = text,
+            color = Color.Red,
+            fontWeight = FontWeight.Bold,
+            fontSize = 20.sp,
+            lineHeight = 18.sp
+        )
     }
+}
+
+@Composable
+fun ArrowsOverlay(arrowAlpha: Float, arrowsVerticalPosition: Float) {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val strokeWidth = 20f
+
+        // Left arrow
+        drawArrow(
+            startX = size.width * 0.03f,
+            startY = size.height * arrowsVerticalPosition,
+            endX = size.width * 0.10f,
+            endY = size.height * arrowsVerticalPosition,
+            arrowAlpha = arrowAlpha,
+            strokeWidth = strokeWidth,
+            isLeft = true
+        )
+
+        // Right arrow
+        drawArrow(
+            startX = size.width * 0.97f,
+            startY = size.height * arrowsVerticalPosition,
+            endX = size.width * 0.90f,
+            endY = size.height * arrowsVerticalPosition,
+            arrowAlpha = arrowAlpha,
+            strokeWidth = strokeWidth,
+            isLeft = false
+        )
+    }
+}
+
+fun DrawScope.drawArrow(
+    startX: Float,
+    startY: Float,
+    endX: Float,
+    endY: Float,
+    arrowAlpha: Float,
+    strokeWidth: Float,
+    isLeft: Boolean
+) {
+    val arrowPath = Path().apply {
+        moveTo(startX, startY)
+        lineTo(endX, endY)
+
+        val arrowLength = 20f
+        val angle = 40f
+        val angleRad = Math.toRadians(angle.toDouble())
+        val perpOffset = strokeWidth / 2f
+
+        val x1 =
+            if (isLeft) endX - arrowLength * cos(angleRad).toFloat() else endX + arrowLength * cos(
+                angleRad
+            ).toFloat()
+        val y1 = endY - arrowLength * sin(angleRad).toFloat() - perpOffset
+        val x2 =
+            if (isLeft) endX - arrowLength * cos(angleRad).toFloat() else endX + arrowLength * cos(
+                angleRad
+            ).toFloat()
+        val y2 = endY + arrowLength * sin(angleRad).toFloat() + perpOffset
+
+        moveTo(endX, endY)
+        lineTo(x1, y1)
+        moveTo(endX, endY)
+        lineTo(x2, y2)
+    }
+
+    drawPath(
+        path = arrowPath,
+        color = Color.Red.copy(alpha = arrowAlpha),
+        style = Stroke(
+            width = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    )
 }

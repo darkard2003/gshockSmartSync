@@ -1,18 +1,26 @@
 # Casio G-Shock Smart Sync
 
 <p align="center">
-  <img src="images/gshock-smart-sync.jpg" alt="G-Shock Smart Sync Logo" width="600">
+  <a href="https://f-droid.org/en/packages/org.avmedia.gshockGoogleSync/"><img src="https://img.shields.io/badge/F--Droid-Available-brightgreen" alt="F-Droid"></a>
+  <a href="https://play.google.com/store/apps/details?id=org.avmedia.gshockGoogleSync"><img src="https://img.shields.io/badge/Google%20Play-Get%20it%20on-blue?logo=google-play&logoColor=white" alt="Google Play"></a>
+  <a href="https://github.com/izivkov/CasioGShockSmartSync"><img src="https://img.shields.io/badge/GitHub-Source-blue" alt="GitHub"></a>
+  <a href="https://github.com/izivkov/CasioGShockSmartSync/releases"><img src="https://img.shields.io/badge/version-42.9.48-blue" alt="Version"></a>
+  <a href="#"><img src="https://img.shields.io/badge/Connection-Fast-green" alt="Connection Speed"></a>
 </p>
-
-[![F-Droid](https://img.shields.io/badge/F--Droid-Available-brightgreen)](https://f-droid.org/en/packages/org.avmedia.gshockGoogleSync/)
-[![Google Play](https://img.shields.io/badge/Google%20Play-Get%20it%20on-blue?logo=google-play&logoColor=white)](https://play.google.com/store/apps/details?id=org.avmedia.gshockGoogleSync)
-[![GitHub](https://img.shields.io/badge/GitHub-Source-blue)](https://github.com/izivkov/CasioGShockSmartSync)
-[![Version](https://img.shields.io/badge/version-42.9.8-blue)](https://github.com/izivkov/CasioGShockSmartSync/releases)
-[![Connection Speed](https://img.shields.io/badge/Connection-Fast-green)](#)
 
 **G-Shock Smart Sync** is an unofficial, open-source Android app for G-Shock, Edifice, and Pro Trek watches. It allows you to control your watch, sync data, and configure settings **without a Casio ID**.
 
 It offers a faster, privacy-focused, and more powerful alternative to the official Casio app.
+
+---
+
+## What's New
+
+- **Flexible Voice Permissions**: Microphone permission (`RECORD_AUDIO`) is now optional; declining voice command permission gracefully disables voice features without blocking app startup.
+- **GShockAPI 2.0.8 Upgrade**: Upgraded core `gshockapi` library dependency to `2.0.8` for enhanced connection confirmation and BLE stability.
+- **ABL-100 Step Counter Support**: Added native step counting, history batch mapping, and automatic plugin/Health Connect sync for ABL-100 and step-tracking watch models.
+- **Full H5600 Health Support**: We fully support Health and LifeLog data for relevant H5600 watches, including step counts, heart rate, sleep metrics, blood oxygen, and workout history.
+- **Expanded Plugin Connectivity**: Connect your watch to external services like Home Assistant, Health Connect, and TRMNL using our expanded plugin system.
 
 ---
 
@@ -25,13 +33,14 @@ It offers a faster, privacy-focused, and more powerful alternative to the offici
 - **Remote Control**: Use your watch buttons to take photos, control music, or launch voice assistants.
 - **Alarm & Timer Sync**: Configure watch alarms and timers easily from your phone.
 - **Phone Finder**: Trigger a loud alarm on your phone to find it.
-- **Health Integration**: View step counts and fitness metrics for supported models.
+- **Health & LifeLog Integration**: View step counts, energy expenditure, heart rate, and activity metrics for supported models (DW-H5600, GBD, ABL series). The DW-H5600 adds blood oxygen, sleep, history and workouts: see [DW-H5600 Health Data](#dw-h5600-health-data).
+- **Plugins**: Connect the watch to Home Assistant, Android Health Connect, TRMNL and more. See [Plugins](#plugins).
 
 ---
 
 ## Supported Watch Models
 
-The app works with many Bluetooth-enabled G-Shock, Edifice, and Pro Trek models.
+The app works with many Bluetooth-enabled G-Shock, Edifice, Oceanus, and Pro Trek models.
 
 <p align="center">
   <img src="images/gw_b5600.png" width="150" alt="GW-B5600" style="margin: 10px;">
@@ -40,16 +49,16 @@ The app works with many Bluetooth-enabled G-Shock, Edifice, and Pro Trek models.
   <img src="images/ecb_30d.png" width="150" alt="ECB-30" style="margin: 10px;">
 </p>
 
-| Series | Compatible Models (Examples) | Note |
-|:---|:---|:---|
-| **Square** | GW-B5600, GMW-B5000, GW-B5000, DW-B5600, TRN-50 | Classic square design support |
-| **CasiOak** | GA-B2100, GBM-2100, GMC-B2100, MRG-B2100 | Octagonal bezel models |
-| **G-Steel** | GST-B100 to B1000, GST-W1000, ECB-900 | Metal series |
-| **Edifice** | ECB-10 to ECB-2300, EQB-500 to EQB-2000 | Bluetooth Edifice series |
-| **MT-G / MR-G** | MTG-B1000/B3000/B3100, MRG-B5000/B2100 | Premium metal and carbon models |
-| **Others** | ABL-100WE, GBD-100/200, GBD-H1000/H2000, GPR-B1000 | Step trackers, GPS, and sensors |
+| Series | Compatible Models (Examples)                                         | Note                                    |
+|:---|:---------------------------------------------------------------------|:----------------------------------------|
+| **Square** | GW-B5600, GMW-B5000, GW-B5000, GW-BX5600, DW-B5600, DW-H5600, TRN-50 | Classic & G-SQUAD square design support |
+| **CasiOak** | GA-B2100, GBM-2100, GMC-B2100, MRG-B2100                             | Octagonal bezel models                  |
+| **G-Steel** | GST-B100 to B1000, GST-W1000, ECB-900                                | Metal series                            |
+| **Edifice** | ECB-10 to ECB-2300, EQB-500 to EQB-2000                              | Bluetooth Edifice series                |
+| **MT-G / MR-G** | MTG-B1000/B3000/B3100, MRG-B5000/B2100                               | Premium metal and carbon models         |
+| **Oceanus** | OCW-S400, OCW-S700                                                   | Manta S400 and S700 series              | |
+| **Others** | ABL-100WE, GBD-100/200, GBD-H1000/H2000, GPR-B1000                   | Step trackers, GPS, and sensors         |
 
----
 
 ## App Walkthrough
 
@@ -153,6 +162,97 @@ Read our full [Privacy Policy](https://izivkov.github.io/CasioGShockSmartSync/) 
 
 ---
 
+## DW-H5600 Health Data
+
+The DW-H5600 (and the GBX-H5600 family) records steps, heart rate, blood oxygen, sleep and workouts on the watch. The app reads that record, the watch's **LifeLog**, over Bluetooth **without a Casio ID**, and keeps it on your phone.
+
+### Today
+
+The Health screen shows, from the latest read:
+
+| Data | What you see |
+|:---|:---|
+| Steps and activity | Steps and the step goal, energy (an estimate) and the time walking, cycling and active |
+| Heart rate | The day's highest and lowest, the resting rate, the most recent reading and the heart rate through the day |
+| Blood oxygen | The latest reading and when it was taken |
+| Cardio load | The load ratio and status, strain and tolerance |
+| Breathing exercises | When the latest one was done and how many came with this read |
+| Watch status | When the data was last read, and whether new data is waiting on the watch |
+
+### History
+
+Every read is stored in a database **on your phone**, so the history grows with each read.
+
+- **Week and Month charts** for steps, heart rate (resting and highest) and sleep.
+- **Tap a day** for its detail: steps per hour, distance, energy, active minutes, time walking, running and still, resting, lowest and highest heart rate, blood oxygen, and floors climbed and descended.
+- **Sleep** for each night: sleep score, Nightly Recharge status, when you fell asleep and woke up, total, deep, light, REM and awake time, heart rate and breathing rate.
+- **Export** the whole history as CSV or JSON from the share sheet. A gap in the data is an empty cell (CSV) or `null` (JSON), never a 0.
+
+### Workouts
+
+Workouts are read from the watch and stored with their laps and samples: heart rate, altitude, cadence and, when the watch recorded a route, GPS position. They can be exported as CSV or JSON.
+
+Some workout values (distance, pace, speed and cadence) are not fully decoded yet. They are marked **unconfirmed** in the app and in the export, and should not be trusted as exact.
+
+### Reading the data
+
+The LifeLog is slow to transfer, so the app reads it **in the background only**. The Health screen does not read the watch: it shows what was read last.
+
+- **When:** the DW-H5600 keeps advertising, and its switch in the watch list is **off**. The app connects, reads the LifeLog, stores it and lets the watch go.
+- **Not in your way:** the first read is immediate if no LifeLog has been stored for that watch. After that, it reads only if no watch has been connected, or has tried to connect, for the last 10 minutes. A read counts as a connection, so the next one is at least 10 minutes later, however long the watch keeps advertising.
+- **On screen:** a background read stays on the pre-connection screen and does not move the red arrow in the watch list.
+- **Switch on:** turn the switch on for normal use. If you do it while a background read is running, the read stops and the connection becomes yours.
+- **Through plugins** such as Home Assistant and Health Connect, which receive each read (see [Plugins](#plugins)).
+
+### Watch settings for the DW-H5600 family
+
+At the top of Settings:
+
+- **Watch face**, and what the top-right place shows on the custom face.
+- **Watch health settings**: length unit, heart rate measurement, bedtime and wake-up time, night window, step reminder and step goal.
+- **Activity settings**: which activities the watch shows and in what order, and the settings of each.
+- **Notifications**: sound and vibration mode, per-event switches, the sound pattern, language, and off at night.
+- **Tide**: what the watch shows, three points of your own, and a port from open data.
+
+### Privacy
+
+Health data stays on your phone. It leaves only when you export it, or when you turn on a plugin that sends it, and the plugin tells you where. The technical background of the LifeLog frames is in [docs/sleep-research.md](docs/sleep-research.md).
+
+---
+
+## Plugins
+
+Plugins connect Smart Sync to other apps and services, so the watch's data and controls can be used outside the app. The plugin system is built to keep your data under your control:
+
+- **Off until you turn them on.** Plugins are enabled through the app's plugin architecture but do nothing until you switch one on in **Settings > Plugins**.
+- **They say what they do.** Before you turn a plugin on you see what it reads (steps, heart rate, sleep, ...), what it may control on the watch, and where it sends data.
+- **The app keeps them to it.** What a plugin did not declare, it does not get.
+- **Your phone, your choice.** You can turn a plugin off at any time and delete the data it stored.
+
+### Plugins in this version
+
+The plugins are developed in [**smartsync-plugins**](https://github.com/ExcuseMi/smartsync-plugins), a separate project that also holds the plugin interface.
+
+| Plugin | What it does |
+|:---|:---|
+| [**Home Assistant**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/homeassistant) | The watch in Home Assistant through MQTT: battery, steps, heart rate, sleep and workouts as sensors; the watch face, auto light, heart rate mode, alarms and bedtime as controls; notifications to the watch; the watch button as a trigger; and history in Home Assistant's long-term statistics. The same MQTT topics work with openHAB, Node-RED and ioBroker. |
+| [**Health Connect**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/healthconnect) | Writes steps, heart rate, resting heart rate, oxygen saturation, sleep sessions and exercise sessions to Android Health Connect, so apps such as Google Fit can show them. It only writes and never reads Health Connect. |
+| [**TRMNL**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/trmnl) | Sends the watch's values to a TRMNL e-ink display through a private plugin webhook, within TRMNL's rate limits. |
+| [**Tasker**](https://github.com/ExcuseMi/smartsync-plugins/tree/main/plugins/tasker) | Watch events and states for Tasker, MacroDroid and Automate profiles, and watch actions for their tasks. In the plugin repository; not part of this build. |
+
+### Using a plugin
+
+1. Open **Settings > Plugins**.
+2. Tap a plugin to read what it does, what it needs and what it reads, controls and sends.
+3. Switch it on. The app asks for any Android permission it needs, and the plugin may open its own settings screen.
+4. The plugin's card shows its status. Switch it off, or delete its data, from the same place.
+
+### Writing your own plugin
+
+A plugin is an Android library that implements one interface. The plugin repository has the interface, the rules and four working examples. How the app loads, limits and serves plugins is described in [**How plugins work**](docs/plugin-architecture.md).
+
+---
+
 ## Installation
 
 - **F-Droid**: [Download here](https://f-droid.org/en/packages/org.avmedia.gshockGoogleSync/)
@@ -167,13 +267,16 @@ We welcome contributions!
 
 ## Related Projects
 
-| Project | Description |
-|:---|:---|
-| [**GShockAPI**](https://github.com/izivkov/GShockAPI) | The core Android library that **this app is built on**. It encapsulates all low-level Bluetooth communication and watch protocol logic into a clean Kotlin API. |
-| [**G-Shock Time Server**](https://github.com/izivkov/GShockTimeServer) | A Python script that acts as a headless time server for Raspberry Pi or other always-on Linux devices. |
-| [**G-Shock API for ESP32**](https://github.com/izivkov/gshock-api-esp32) | Standalone G-Shock time server for ESP32 microcontrollers — no phone or PC required. |
-| [**G-Shock Smart Sync Webapp**](https://github.com/izivkov/gshock-smart-sync-webapp) | Experimental web-based app for watch synchronization from a browser via Web Bluetooth. |
-| [**gshock_api**](https://github.com/izivkov/gshock_api) | A **Python API library** for G-Shock watches, featuring a pure functional architecture. |
+| Project                                                                              | Description                                                                                                                                                    |
+|:-------------------------------------------------------------------------------------|:---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [**GShockAPI**](https://github.com/izivkov/GShockAPI)                                | The core Android library that **this app is built on**. It encapsulates all low-level Bluetooth communication and watch protocol logic into a clean Kotlin API. |
+| [**smartsync-plugins**](https://github.com/ExcuseMi/smartsync-plugins)               | The plugin interface and the plugins for this app: Home Assistant, Health Connect, TRMNL and Tasker.                                                           |
+| [**G-Shock Time Server**](https://github.com/izivkov/GShockTimeServer)               | A Python script that acts as a headless time server for Raspberry Pi or other always-on Linux devices.                                                         |
+| [**G-Shock API for ESP32**](https://github.com/izivkov/gshock-api-esp32)             | Standalone G-Shock time server for ESP32 microcontrollers — no phone or PC required.                                                                           |
+| [**G-Shock Smart Sync Webapp**](https://github.com/izivkov/gshock-smart-sync-webapp) | Experimental web-based app for watch synchronization from a browser via Web Bluetooth.                                                                         |
+| [**gshock_api**](https://github.com/izivkov/gshock_api)                              | A **Python API library** for G-Shock watches, featuring a pure functional architecture.                                                                        |
+| [**Pulse Squared**](https://github.com/ExcuseMi/pulse-squared)                       | Android app for health data, workouts, sleep, routines and watch settings on G-Shock H5600 watches. Works with: DW-H5600, GBX-H5600, GM-H5600, DW-GH5600.      |
+| [**TRRRST Watch**](https://github.com/taxmeifyoucan/trrrst-watch)                    | An alternative FOSS android companion app for the new Casio F-B100W                                                                                            |
 
 ---
 
@@ -229,6 +332,26 @@ Or download the installer from [wireshark.org](https://www.wireshark.org/downloa
 
 ---
 
+## Credits
+
+### ExcuseMi
+[**ExcuseMi**](https://github.com/ExcuseMi/CasioGShockSmartSync) contributed a major pull request that added:
+- **Full support for the DW-H5600**, including the health data features described above
+- **Significant user interface improvements** across the app
+- **The plugin architecture**, enabling external plugins to connect to and extend the app
+
+ExcuseMi also created [**smartsync-plugins**](https://github.com/ExcuseMi/smartsync-plugins), a collection of ready-to-use plugins for **Home Assistant**, **Health Connect**, **TRMNL**, and **Tasker**. Thank you!
+
+### gatman45
+[**gatman45**](https://github.com/gatman45/gshock) maintains a comprehensive technical report ([rapport_detaille_preuves_lifelog_gatt.md](https://github.com/gatman45/gshock/blob/main/rapport_detaille_preuves_lifelog_gatt.md)) documenting the Casio DW-H5600 BLE/GATT protocol—covering real GATT behavior, emulator parity, LifeLog framing, CRC calculations, frame types, and semantic decoding. This documentation was invaluable for understanding and implementing the DW-H5600 health data protocol. Thank you!
+
+*For further technical details, documentation, and source code, please refer to the linked repositories above.*
+---
+
 ## License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
+
+The Home Assistant icon is from Material Design Icons (Pictogrammers), Apache-2.0.
+
+The bundled tide constants (Tide screen) come from TICON-4: Hart-Davis M., Dettmering D., Seitz F. (2025), TIdal CONstants based on GESLA-4 sea-level records, SEANOE, https://doi.org/10.17882/109129, licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The values were rounded and reformatted for the watch.

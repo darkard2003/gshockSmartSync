@@ -3,99 +3,97 @@ package org.avmedia.gshockGoogleSync.ui.alarms
 import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.core.events.WatchEventBus
-import org.avmedia.gshockGoogleSync.core.ui.UiEffect
-import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.ActionContainer
+import org.avmedia.gshockGoogleSync.AlarmsWritten
+import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.AlarmNameStorage
-import org.avmedia.gshockGoogleSync.ui.actions.ActionContainer
+import org.avmedia.gshockGoogleSync.session.ChangeTracker
+import org.avmedia.gshockGoogleSync.session.ComponentId
+import org.avmedia.gshockGoogleSync.session.SessionManager
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
+import org.avmedia.gshockapi.EventAction
+import org.avmedia.gshockapi.ProgressEvents
 import org.avmedia.gshockapi.model.Alarm
 import java.util.Calendar
 import javax.inject.Inject
 
-@Immutable
-data class AlarmsUiState(
-    val alarms: List<Alarm> = emptyList(),
-    val isHourlyChimeEnabled: Boolean = false,
-    val isChimeSupported: Boolean = false,
-    val isLoading: Boolean = true,
-    val isSendingToWatch: Boolean = false,
-    val isSendingToPhone: Boolean = false,
-) {
-    val isBusy: Boolean
-        get() = isLoading || isSendingToWatch || isSendingToPhone
-}
-
-sealed interface AlarmIntent {
-    data class ToggleAlarm(val index: Int, val enabled: Boolean) : AlarmIntent
-    data class ChangeTime(val index: Int, val hours: Int, val minutes: Int) : AlarmIntent
-    data class ToggleHourlyChime(val enabled: Boolean) : AlarmIntent
-    data object SendToPhone : AlarmIntent
-    data object SendToWatch : AlarmIntent
-}
-
+/**
+ * ViewModel for managing the Alarms screen.
+ *
+ * This ViewModel handles:
+ * - Loading alarms from the watch via [GShockRepository].
+ * - Loading and saving alarm names using [AlarmNameStorage].
+ * - Maintaining the state of the alarms list.
+ * - Sending updated alarms back to the watch (via [ActionContainer.SetAlarmAction]).
+ * - Emitting one-time messages ([events]) for the screen to show as feedback.
+ * - Syncing enabled alarms to the phone's native alarm app.
+ */
 @HiltViewModel
 class AlarmViewModel @Inject constructor(
     private val api: GShockRepository,
     private val alarmNameStorage: AlarmNameStorage,
     private val watchFeatureManager: IWatchFeatureManager,
     private val actionContainer: ActionContainer,
-    private val watchEventBus: WatchEventBus,
+    private val sessionManager: SessionManager,
     @param:ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        AlarmsUiState(isChimeSupported = watchFeatureManager.isFeatureSupported("alarms.chime"))
-    )
-    val uiState: StateFlow<AlarmsUiState> = _uiState.asStateFlow()
+    private val _alarms = MutableStateFlow<List<Alarm>>(emptyList())
+    val alarms: StateFlow<List<Alarm>> = _alarms.asStateFlow()
 
-    private val _effects = Channel<UiEffect>(Channel.BUFFERED)
-    val effects: Flow<UiEffect> = _effects.receiveAsFlow()
+    // Compares the alarms with the ones last read from, or sent to, the watch.
+    private val changes = ChangeTracker<List<Alarm>>(ComponentId.ALARMS, sessionManager)
 
-    private var loadSeq: Int = 0
-    private var lastSelfSendAtMs: Long = 0L
+    /** True while the alarms differ from what is on the watch. */
+    val isModified: StateFlow<Boolean> = sessionManager.isPendingSaveFlow(ComponentId.ALARMS)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, sessionManager.isPendingSave(ComponentId.ALARMS))
+
+    // One-time error messages for the screen to show as a snackbar. A SharedFlow fires once
+    // per failure, unlike a StateFlow, which would replay the last message on recomposition.
+    private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val events: SharedFlow<String> = _events.asSharedFlow()
+
+    private var eventSubscription: AutoCloseable? = null
 
     init {
         loadAlarms()
-        observeEvents()
+        setupEventSubscription()
     }
 
-    private fun observeEvents() {
-        watchEventBus.observe("AlarmsUpdated")
-            .onEach {
-                val recentlySent = _uiState.value.isSendingToWatch ||
-                    (System.currentTimeMillis() - lastSelfSendAtMs) < 1_000L
-                if (recentlySent) return@onEach
-                loadAlarms()
-            }
-            .launchIn(viewModelScope)
+    private fun setupEventSubscription() {
+        eventSubscription = ProgressEvents.subscribe(
+            arrayOf(
+                EventAction("AlarmsUpdated") {
+                    val payload = ProgressEvents.getPayload("AlarmsUpdated") as? AlarmsWritten
+                    if (payload != null) {
+                        _alarms.value = payload.alarms
+                        changes.setBaseline(payload.alarms.toList(), payload.alarms)
+                    } else {
+                        loadAlarms()
+                    }
+                }
+            )
+        )
     }
 
-    fun onIntent(intent: AlarmIntent) {
-        when (intent) {
-            is AlarmIntent.ToggleAlarm -> toggleAlarm(intent.index, intent.enabled)
-            is AlarmIntent.ChangeTime -> onTimeChanged(intent.index, intent.hours, intent.minutes)
-            is AlarmIntent.ToggleHourlyChime -> toggleHourlyChime(intent.enabled)
-            AlarmIntent.SendToPhone -> sendAlarmsToPhone()
-            AlarmIntent.SendToWatch -> sendAlarmsToWatch()
-        }
+    override fun onCleared() {
+        eventSubscription?.close()
     }
 
     private fun loadAlarms() = viewModelScope.launch {
@@ -103,134 +101,151 @@ class AlarmViewModel @Inject constructor(
     }
 
     private suspend fun fetchAndApplyAlarms() {
-        val seq = ++loadSeq
-        _uiState.update { it.copy(isLoading = true) }
-        try {
-            runCatching {
-                alarmNameStorage.load()
+        runCatching {
+            alarmNameStorage.load()
 
-                val alarmsFromWatch = api.getAlarms()
-                    .take(watchFeatureManager.getAlarmCount())
-                    .mapIndexed { index, alarm ->
-                        val name = alarmNameStorage.get(index)
-                        alarm.copy(name = name)
-                    }
-
-                val chimeSupported = watchFeatureManager.isFeatureSupported("alarms.chime")
-                val newAlarms = if (chimeSupported) {
-                    val settings = api.getSettings()
-                    alarmsFromWatch.mapIndexed { index, alarm ->
-                        if (index == 0) alarm.copy(hasHourlyChime = settings.hourlyChime)
-                        else alarm
-                    }
-                } else {
-                    alarmsFromWatch
+            val alarmsFromWatch = api.getAlarms()
+                .take(watchFeatureManager.getAlarmCount())
+                .mapIndexed { index, alarm ->
+                    // Use AlarmNameStorage to get the name
+                    val name = alarmNameStorage.get(index)
+                    alarm.copy(name = name)
                 }
 
-                _uiState.update { current ->
-                    current.copy(
-                        alarms = newAlarms,
-                        isHourlyChimeEnabled = newAlarms.getOrNull(0)?.hasHourlyChime ?: false,
-                        isChimeSupported = chimeSupported,
-                    )
+            val newAlarms = if (watchFeatureManager.isFeatureSupported("alarms.chime")) {
+                val settings = api.getSettings()
+                alarmsFromWatch.mapIndexed { index, alarm ->
+                    if (index == 0) alarm.copy(hasHourlyChime = settings.hourlyChime)
+                    else alarm
                 }
-                watchEventBus.emit("Alarms Loaded")
-            }.onFailure {
-                watchEventBus.emit("Error")
+            } else {
+                alarmsFromWatch
             }
-        } finally {
-            if (seq == loadSeq) {
-                _uiState.update { it.copy(isLoading = false) }
-            }
+
+            _alarms.value = newAlarms
+            changes.setBaseline(newAlarms.toList(), newAlarms)
+            ProgressEvents.onNext("Alarms Loaded")
+        }.onFailure {
+            sessionManager.onError()
         }
     }
 
     private fun updateAlarm(index: Int, transform: (Alarm) -> Alarm) {
-        _uiState.update { current ->
-            val updatedList = current.alarms.mapIndexed { i, alarm ->
+        _alarms.update { currentAlarms ->
+            currentAlarms.mapIndexed { i, alarm ->
                 if (i == index) transform(alarm) else alarm
             }
-            current.copy(
-                alarms = updatedList,
-                isHourlyChimeEnabled = updatedList.getOrNull(0)?.hasHourlyChime ?: current.isHourlyChimeEnabled,
-            )
         }
+        changes.update(_alarms.value)
     }
 
-    private fun toggleAlarm(index: Int, isEnabled: Boolean) =
+    /**
+     * Toggles the enabled state of an alarm at the specified index.
+     *
+     * @param index The index of the alarm in the list.
+     * @param isEnabled The new enabled state.
+     */
+    fun toggleAlarm(index: Int, isEnabled: Boolean) =
         updateAlarm(index) { it.copy(enabled = isEnabled) }
 
-    private fun onTimeChanged(index: Int, hours: Int, minutes: Int) =
+    /**
+     * Updates the time for a specific alarm.
+     *
+     * Note: When the time is changed, the alarm name is set to null to indicate
+     * that it has been manually edited and may need its name cleared or updated.
+     *
+     * @param index The index of the alarm.
+     * @param hours The new hour (0-23).
+     * @param minutes The new minute (0-59).
+     */
+    fun onTimeChanged(index: Int, hours: Int, minutes: Int) {
+        // When the time is changed, the UI state is updated, setting the name to null
+        // to signify it has been manually edited.
         updateAlarm(index) { it.copy(hour = hours, minute = minutes, name = null) }
+    }
 
-    private fun toggleHourlyChime(enabled: Boolean) =
+    /**
+     * Toggles the hourly chime setting (Hourly Signal) for the watch.
+     * This is typically associated with the first alarm slot on some models.
+     *
+     * @param enabled The new state of the hourly chime.
+     */
+    fun toggleHourlyChime(enabled: Boolean) =
         updateAlarm(0) { it.copy(hasHourlyChime = enabled) }
 
-    private fun sendAlarmsToWatch() {
-        if (_uiState.value.isSendingToWatch) return
+    /**
+     * Sends the current state of all alarms to the watch via
+     * [ActionContainer.SetAlarmAction.runWithAlarms], under RunEnvironment.DIRECT_INVOCATION.
+     *
+     * This process involves:
+     * 1. Normalizing any manually-edited (null-named) alarms to an empty name.
+     * 2. Handing the exact list to SetAlarmAction, which persists names to
+     *    AlarmNameStorage, writes alarms and the hourly chime setting when supported,
+     *    reads back confirmed state, and emits "AlarmsUpdated".
+     * 3. Emitting an error message on [events] if the send failed. Success is silent: the Send
+     *    button simply becomes disabled again.
+     */
+    fun sendAlarmsToWatch() {
+        // Disable the Send button right away; it is re-enabled below only if the send fails.
+        val previousBaseline = changes.baseline()
+        changes.setBaseline(_alarms.value, _alarms.value)
         viewModelScope.launch {
-            val startMs = System.currentTimeMillis()
-            lastSelfSendAtMs = startMs
-            _uiState.update { it.copy(isSendingToWatch = true) }
-            try {
-                val currentState = _uiState.value
-                val alarmsToSend = currentState.alarms.map { alarm ->
-                    if (alarm.name == null) alarm.copy(name = "") else alarm
-                }
+            // Before sending, process the alarms to handle null names.
+            val alarmsToSend = _alarms.value.map { alarm ->
+                if (alarm.name == null) alarm.copy(name = "") else alarm
+            }
 
-                val setAlarmAction = actionContainer.getAction(ActionContainer.SetAlarmAction::class.java)
-                if (!setAlarmAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
-                    return@launch
-                }
+            val setAlarmAction = actionContainer.getAction(ActionContainer.SetAlarmAction::class.java)
+            if (!setAlarmAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
+                changes.setBaseline(previousBaseline, _alarms.value)
+                _events.emit(appContext.getString(R.string.alarm_send_failed))
+                return@launch
+            }
 
-                setAlarmAction.runWithAlarms(appContext, alarmsToSend)
+            val saved = setAlarmAction.runWithAlarms(
+                appContext,
+                alarmsToSend,
+                updateHourlyChime = watchFeatureManager.isFeatureSupported("alarms.chime"),
+            )
 
-                if (watchFeatureManager.isFeatureSupported("alarms.chime")) {
-                    runCatching {
-                        val chimeSetting = alarmsToSend.getOrNull(0)?.hasHourlyChime ?: false
-                        api.setSettings(api.getSettings().copy(hourlyChime = chimeSetting))
-                    }.onFailure {
-                        watchEventBus.emit("Error", it.message ?: "")
-                    }
-                }
-                ensureMinBusyDuration(startMs, 750L)
-            } finally {
-                lastSelfSendAtMs = System.currentTimeMillis()
-                _uiState.update { it.copy(isSendingToWatch = false) }
+            if (!saved) {
+                changes.setBaseline(previousBaseline, _alarms.value)
+                _events.emit(appContext.getString(R.string.alarm_send_failed))
             }
         }
     }
 
-    private fun sendAlarmsToPhone() {
-        if (_uiState.value.isSendingToPhone) return
+    /**
+     * Sends the enabled alarms from the app to the phone's native Alarm Clock application.
+     *
+     * This creates an alarm intent for each enabled alarm in the list and starts it.
+     * It includes a delay between intents to ensure they are processed correctly.
+     */
+    fun sendAlarmsToPhone() {
         val days = arrayListOf(
             Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
             Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY
         )
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSendingToPhone = true) }
-            try {
-                _uiState.value.alarms
-                    .filter { it.enabled }
-                    .forEach { alarm ->
-                        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                            putExtra(AlarmClock.EXTRA_MESSAGE, alarm.name)
-                            putExtra(AlarmClock.EXTRA_HOUR, alarm.hour)
-                            putExtra(AlarmClock.EXTRA_MINUTES, alarm.minute)
-                            putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
-                            putExtra(AlarmClock.EXTRA_DAYS, days)
-                            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-
-                        api.preventReconnection()
-                        appContext.startActivity(intent)
-                        delay(kotlin.time.Duration.parse("1s"))
+            _alarms.value
+                .withIndex()
+                .filter { it.value.enabled }
+                .forEach { (_, alarm) ->
+                    val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                        putExtra(AlarmClock.EXTRA_MESSAGE, alarm.name)
+                        putExtra(AlarmClock.EXTRA_HOUR, alarm.hour)
+                        putExtra(AlarmClock.EXTRA_MINUTES, alarm.minute)
+                        putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
+                        putExtra(AlarmClock.EXTRA_DAYS, days)
+                        putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-            } finally {
-                _uiState.update { it.copy(isSendingToPhone = false) }
-            }
+
+                    api.preventReconnection()
+                    appContext.startActivity(intent)
+                    delay(kotlin.time.Duration.parse("1s")) // Wait 1 second before processing the next one
+                }
         }
     }
 }

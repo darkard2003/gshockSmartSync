@@ -24,12 +24,7 @@ import org.avmedia.gshockGoogleSync.ui.common.InfoButton
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 
 @Composable
-fun WatchInfoView(
-    homeTime: String,
-    batteryLevel: Int,
-    temperature: Int,
-    modifier: Modifier = Modifier,
-) {
+fun WatchInfoView(modifier: Modifier) {
     val watchFeatureManager = LocalWatchFeatureManager.current
     val isHomeTimeSupported = watchFeatureManager.isCardSupported("home_time_card")
     val isBatteryTemperatureSupported = watchFeatureManager.isCardSupported("battery_temperature_card")
@@ -40,14 +35,11 @@ fun WatchInfoView(
     ) {
         if (isHomeTimeSupported) {
             WatchInfoCard1(
-                homeTime = homeTime,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
         if (isBatteryTemperatureSupported) {
             WatchInfoCard2(
-                batteryLevel = batteryLevel,
-                temperature = temperature,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -56,7 +48,6 @@ fun WatchInfoView(
 
 @Composable
 fun WatchInfoCard1(
-    homeTime: String,
     modifier: Modifier = Modifier,
 ) {
     AppCard(
@@ -71,7 +62,7 @@ fun WatchInfoCard1(
             verticalArrangement = Arrangement.Center
         ) {
             Row(
-                modifier = Modifier.padding(bottom = 4.dp),
+                modifier = Modifier.padding(bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AppText(
@@ -84,19 +75,14 @@ fun WatchInfoCard1(
             }
 
             HomeTime(
-                homeTime = homeTime,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp)
             )
         }
     }
 }
 
 @Composable
-fun WatchInfoCard2(
-    batteryLevel: Int,
-    temperature: Int,
-    modifier: Modifier = Modifier,
-) {
+fun WatchInfoCard2(modifier: Modifier = Modifier) {
     val watchFeatureManager = LocalWatchFeatureManager.current
 
     AppCard(
@@ -110,18 +96,12 @@ fun WatchInfoCard2(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Row(
-                modifier = Modifier.padding(bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Battery(batteryLevel = batteryLevel)
-            }
-
+            Battery()
+            Spacer(modifier = Modifier.height(12.dp))
             WatchTemperature(
                 hasTemperature = watchFeatureManager.isFeatureSupported("time.temperature"),
                 isNormalButtonPressed = true,
                 isConnected = true,
-                temperature = temperature,
             )
         }
     }
@@ -130,5 +110,5 @@ fun WatchInfoCard2(
 @Preview(showBackground = true)
 @Composable
 fun PreviewWatchInfo() {
-    WatchInfoView(homeTime = "CALCUTTA", batteryLevel = 80, temperature = 31)
+    WatchInfoView(Modifier)
 }

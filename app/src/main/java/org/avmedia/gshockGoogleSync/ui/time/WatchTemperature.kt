@@ -7,10 +7,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,10 +19,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat.getSystemService
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.theme.GShockTheme
-import org.avmedia.gshockGoogleSync.theme.TelemetryValueTextStyle
+import org.avmedia.gshockGoogleSync.ui.time.TimeViewModel
 import java.util.Locale
 
 @Composable
@@ -31,13 +30,14 @@ fun WatchTemperature(
     hasTemperature: Boolean,
     isConnected: Boolean,
     isNormalButtonPressed: Boolean,
-    temperature: Int,
+    timeModel: TimeViewModel = hiltViewModel()
 ) {
+    val state by timeModel.state.collectAsState()
     WatchTemperatureContent(
         hasTemperature = hasTemperature,
         isConnected = isConnected,
         isNormalButtonPressed = isNormalButtonPressed,
-        temperature = temperature
+        temperature = state.temperature
     )
 }
 
@@ -55,7 +55,7 @@ fun WatchTemperatureContent(
     val infiniteTransition = rememberInfiniteTransition(label = "temp flash")
     val alpha by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = if (isHighTemp) 0.35f else 1f,
+        targetValue = if (isHighTemp) 0.2f else 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(1000),
             repeatMode = RepeatMode.Reverse
@@ -72,7 +72,10 @@ fun WatchTemperatureContent(
                 val fmt =
                     MeasureFormat.getInstance(Locale.getDefault(), MeasureFormat.FormatWidth.SHORT)
                 val measure = if (isUS) {
-                    Measure(((temperature * 9 / 5) + 32), MeasureUnit.FAHRENHEIT)
+                    Measure(
+                        ((temperature * 9 / 5) + 32),
+                        MeasureUnit.FAHRENHEIT
+                    )
                 } else {
                     Measure(temperature, MeasureUnit.CELSIUS)
                 }
@@ -86,12 +89,9 @@ fun WatchTemperatureContent(
         }
     }
 
-    Text(
-        text = temperatureText.ifBlank { "—" },
-        style = TelemetryValueTextStyle,
-        color = if (isHighTemp) GShockTheme.semanticColors.thermalAlert else MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        modifier = Modifier.alpha(if (isHighTemp) alpha else 1f),
+    AppText(
+        text = temperatureText,
+        modifier = Modifier.alpha(if (isHighTemp) alpha else 1f)
     )
 }
 
@@ -103,5 +103,16 @@ fun PreviewWatchTemperatureNormal() {
         isConnected = true,
         isNormalButtonPressed = true,
         temperature = 25
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PreviewWatchTemperatureHigh() {
+    WatchTemperatureContent(
+        hasTemperature = true,
+        isConnected = true,
+        isNormalButtonPressed = true,
+        temperature = 42
     )
 }

@@ -85,6 +85,13 @@ VERSION_CODE=$(echo $VERSION_NAME | sed 's/\.//g')
 
 echo "🚀 Preparing release for version $VERSION_NAME (Code: $VERSION_CODE)..."
 
+# 0. Run mandatory lint check
+echo "🔍 Running mandatory lint check before release..."
+if ! ./gradlew app:lint; then
+    echo "❌ Error: Lint checks failed. Please fix lint errors before releasing."
+    exit 1
+fi
+
 # 1. Update app/build.gradle
 echo "📝 Updating app/build.gradle..."
 sed -i "s/versionCode = .*/versionCode = $VERSION_CODE/" app/build.gradle
@@ -143,6 +150,10 @@ if [ "$GH_AVAILABLE" = true ]; then
     echo "🎁 Creating GitHub release v$VERSION_NAME..."
     gh release create "v$VERSION_NAME" --title "Release v$VERSION_NAME" --notes-file "$GITHUB_NOTES_FILE"
     rm "$GITHUB_NOTES_FILE"
+    REPO=$(gh repo view --json url -q .url 2>/dev/null || echo "")
+    if [ -n "$REPO" ]; then
+        echo "🔗 Release: $REPO/releases/tag/v$VERSION_NAME"
+    fi
 fi
 
 # 4. Update master branch for F-Droid

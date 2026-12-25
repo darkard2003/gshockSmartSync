@@ -1,7 +1,11 @@
 package org.avmedia.gshockGoogleSync.ui.others
 
+import android.widget.Toast
+import androidx.compose.ui.unit.Dp
+import AppText
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -18,104 +22,89 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Watch
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.avmedia.gshockGoogleSync.session.WatchList
+import org.avmedia.gshockGoogleSync.session.WatchSwitch
+import androidx.compose.runtime.setValue
 import org.avmedia.gshockGoogleSync.BuildConfig
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.pairing.CompanionDeviceHelper
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
 import org.avmedia.gshockGoogleSync.ui.common.AppButton
-import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
-import org.avmedia.gshockGoogleSync.ui.common.BusyLockContainer
 import org.avmedia.gshockGoogleSync.ui.common.InfoButton
-import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
-import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
-import org.avmedia.gshockGoogleSync.ui.common.isAlwaysConnectedWatch
-import org.avmedia.gshockGoogleSync.ui.common.resolveWatchDrawable
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import org.avmedia.gshockGoogleSync.utils.Utils
 import org.avmedia.gshockapi.ICDPDelegate
 import timber.log.Timber
 
+// Constants for Bluetooth and Timeout logic
 private const val BOND_STATE_NONE = BluetoothDevice.BOND_NONE
 private const val BOND_STATE_BONDING = BluetoothDevice.BOND_BONDING
 private const val BOND_STATE_BONDED = BluetoothDevice.BOND_BONDED
 private const val PAIRING_TIMEOUT_MS = 60000L
-
-@Composable
-fun PreConnectionRoute(
-    viewModel: PreConnectionViewModel = hiltViewModel(),
-) {
-    val uiState by viewModel.uiState.collectAsState()
-    PreConnectionScreen(
-        state = uiState,
-        onIntent = viewModel::onIntent,
-        onAssociateWithUi = viewModel::associateWithUi,
-        onAssociate = viewModel::associate,
-    )
-}
+private const val GUIDELINE_LIST_TOP = 0.78f
 
 @SuppressLint("MissingPermission")
 @Composable
 fun PreConnectionScreen(
-    state: PreConnectionUiState,
-    onIntent: (PreConnectionIntent) -> Unit,
-    onAssociateWithUi: (Context, ICDPDelegate) -> Unit,
-    onAssociate: (Context, ICDPDelegate) -> Unit,
+    ptrConnectionViewModel: PreConnectionViewModel = viewModel(),
+    /** Set when the list is opened from the connected screens: the choice (a tap on the connected watch goes back to it). */
+    watchSwitch: WatchSwitch? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val watchName by ptrConnectionViewModel.watchName.collectAsState()
+    val triggerPairing by ptrConnectionViewModel.triggerPairing.collectAsState()
+    val pairedDevices by ptrConnectionViewModel.pairedDevices.collectAsState()
+    val showPreparing by ptrConnectionViewModel.showPreparing.collectAsState()
+    val pluginsVm: org.avmedia.gshockGoogleSync.plugins.PluginsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+
     val timeoutJob = remember { mutableStateOf<Job?>(null) }
 
     val handleSuccessfulPairing = { device: BluetoothDevice ->
@@ -124,53 +113,52 @@ fun PreConnectionScreen(
         Timber.i("Pairing success detected: $deviceLog")
 
         val name = device.name ?: ""
-        scope.launch(Dispatchers.IO) {
-            LocalDataStorage.setDeviceName(context, device.address, name)
-        }
-        onIntent(PreConnectionIntent.SelectDevice(device.address, name))
+        ptrConnectionViewModel.setDevice(device.address, name)
+        // From the connected screens: the new watch is the chosen one (the old one was let go for the pairing).
+        watchSwitch?.choose(device.address)
     }
 
+    // BroadcastReceiver for ROMs like IodeOS where CDM intent returns null data
     DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context, intent: Intent) {
-                if (BluetoothDevice.ACTION_BOND_STATE_CHANGED == intent.action) {
-                    val device: BluetoothDevice? =
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            intent.getParcelableExtra(
-                                BluetoothDevice.EXTRA_DEVICE,
-                                BluetoothDevice::class.java
-                            )
-                        } else {
-                            @Suppress("DEPRECATION")
-                            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
-                        }
-
-                    val bondState = intent.getIntExtra(
-                        BluetoothDevice.EXTRA_BOND_STATE,
-                        BOND_STATE_NONE
-                    )
-                    val prevBondState = intent.getIntExtra(
-                        BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE,
-                        BOND_STATE_NONE
-                    )
-
-                    if (device != null) {
-                        when (bondState) {
-                            BOND_STATE_BONDING -> onIntent(PreConnectionIntent.SetPairing(true))
-                            BOND_STATE_BONDED -> {
-                                onIntent(PreConnectionIntent.SetPairing(false))
-                                handleSuccessfulPairing(device)
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context, intent: Intent) {
+                    if (BluetoothDevice.ACTION_BOND_STATE_CHANGED == intent.action) {
+                        val device: BluetoothDevice? =
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                intent.getParcelableExtra(
+                                    BluetoothDevice.EXTRA_DEVICE,
+                                    BluetoothDevice::class.java
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
                             }
-                            BOND_STATE_NONE ->
-                                if (prevBondState == BOND_STATE_BONDING) {
-                                    onIntent(PreConnectionIntent.SetPairing(false))
-                                    timeoutJob.value?.cancel()
-                                }
+
+                        val bondState =
+                            intent.getIntExtra(
+                                BluetoothDevice.EXTRA_BOND_STATE,
+                                BOND_STATE_NONE
+                            )
+                        val prevBondState =
+                            intent.getIntExtra(
+                                BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE,
+                                BOND_STATE_NONE
+                            )
+
+                        if (device != null) {
+                            when (bondState) {
+                                BOND_STATE_BONDED -> handleSuccessfulPairing(device)
+                                BOND_STATE_NONE ->
+                                    if (prevBondState == BOND_STATE_BONDING) {
+                                        timeoutJob.value?.cancel()
+                                        WatchList.pairingEnded()
+                                    }
+                            }
                         }
                     }
                 }
             }
-        }
 
         val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -189,300 +177,244 @@ fun PreConnectionScreen(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
+            // 1. Extract the device using your helper
             val device = CompanionDeviceHelper.extractDevice(result.data)
+
             if (device != null) {
+                // CDM has already created the association. Persist it now rather
+                // than waiting for Android's bond broadcast, which is not
+                // consistently delivered on older Android/OEM builds.
+                handleSuccessfulPairing(device)
+
+                // 2. Check if we need to bond
                 if (device.bondState != BluetoothDevice.BOND_BONDED) {
                     Timber.i("Starting OS pairing (createBond) for ${device.address}")
-                    onIntent(PreConnectionIntent.SetPairing(true))
-                    device.createBond()
+
+                    // 3. Trigger the actual system pairing dialog
+                    val bondStarted = device.createBond()
+                    Timber.i("OS pairing request for ${device.address} accepted=$bondStarted")
+
+                    // Start a timeout job to catch if the user cancels the dialog
                     timeoutJob.value?.cancel()
                     timeoutJob.value = scope.launch {
                         delay(PAIRING_TIMEOUT_MS)
-                        onIntent(PreConnectionIntent.SetPairing(false))
                         Timber.w("Pairing timed out")
+                        WatchList.pairingEnded()
+                        // Handle UI timeout state here if needed
                     }
-                } else {
-                    handleSuccessfulPairing(device)
                 }
             }
         } else {
             Timber.i("CDM Association cancelled by user")
+            WatchList.pairingEnded()
         }
     }
 
-    PreparingPairingDialog(
-        visible = state.showPreparing,
-        onDismiss = { onIntent(PreConnectionIntent.HidePreparing) },
-    )
 
-    LaunchedEffect(state.triggerPairing) {
-        if (state.triggerPairing) {
-            onAssociate(
+    PreparingPairingDialog(visible = showPreparing, ptrConnectionViewModel = ptrConnectionViewModel)
+
+    LaunchedEffect(triggerPairing) {
+        if (triggerPairing) {
+            ptrConnectionViewModel.associate(
                 context,
                 object : ICDPDelegate {
                     override fun onChooserReady(chooserLauncher: IntentSender) {
                         launcher.launch(IntentSenderRequest.Builder(chooserLauncher).build())
-                        onIntent(PreConnectionIntent.PairingTriggered)
+                        ptrConnectionViewModel.onPairingTriggered()
                     }
 
                     override fun onError(error: String) {
                         AppSnackbar("Auto-pairing error: $error")
-                        onIntent(PreConnectionIntent.PairingTriggered)
+                        ptrConnectionViewModel.onPairingTriggered()
                     }
                 }
             )
         }
     }
 
-    val transition = rememberInfiniteTransition("pair_pulse")
-    val pulseAlpha by transition.animateFloat(
+    GShockSmartSyncTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()) {
+                AppCard(modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        WatchScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            imageResId = watchImageResId(watchName),
+                            isAlwaysConnected = org.avmedia.gshockapi.WatchInfo.isAlwaysConnected(watchName),
+                            instructionResId = connectInstructionResId(watchName)
+                        )
+
+
+                        Box(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(bottom = 8.dp)
+                                    .fillMaxWidth(0.5f)
+                                    .fillMaxHeight(1f - GUIDELINE_LIST_TOP)
+                        ) {
+                            PairedDeviceList(
+                                devices = pairedDevices,
+                                onDisassociate = { device ->
+                                    ptrConnectionViewModel.disassociate(context, device.address)
+                                },
+                                onAllowConnection = { device, allow ->
+                                    ptrConnectionViewModel.toggleAllowConnection(device.address, allow)
+                                },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+
+                        // Phone notifications cannot arrive while Android's notification access is off.
+                        org.avmedia.gshockGoogleSync.ui.settings.NotificationAccessBanner(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 80.dp, start = 16.dp, end = 16.dp)
+                        )
+
+                        Box(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 30.dp, end = 30.dp)
+                        ) {
+                            InfoButton(
+                                infoText =
+                                    stringResource(R.string.connection_screen_info) +
+                                            "<p>" + org.avmedia.gshockapi.io.TideStations.ATTRIBUTION + "</p>" +
+                                            "<p>" + "v" +
+                                            BuildConfig.VERSION_NAME +
+                                            "</p>"
+
+                            )
+                        }
+
+                        PairButton(
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .padding(bottom = 30.dp, end = 30.dp),
+                            isFlashing = pairedDevices.isEmpty(),
+                            onClick = {
+                                watchSwitch?.startPairing()
+                                ptrConnectionViewModel.associateWithUi(
+                                    context,
+                                    object : ICDPDelegate {
+                                        override fun onChooserReady(
+                                            chooserLauncher: IntentSender
+                                        ) {
+                                            launcher.launch(
+                                                IntentSenderRequest.Builder(
+                                                    chooserLauncher
+                                                )
+                                                    .build()
+                                            )
+                                        }
+
+                                        override fun onError(error: String) {
+                                            Timber.i(error)
+                                            WatchList.pairingEnded()
+                                        }
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// --- Composable Components ---
+
+@Composable
+fun PairButton(modifier: Modifier = Modifier, onClick: () -> Unit, isFlashing: Boolean = false) {
+    val transition = rememberInfiniteTransition("flashing")
+    val alpha by
+    transition.animateFloat(
         initialValue = 1f,
-        targetValue = 0.72f,
-        animationSpec = infiniteRepeatable(
-            tween(1100, easing = LinearEasing),
-            RepeatMode.Reverse
-        ),
-        label = "pulseAlpha",
+        targetValue = 0.2f,
+        animationSpec =
+            infiniteRepeatable(
+                tween(1000, easing = LinearEasing),
+                RepeatMode.Reverse
+            ),
+        label = "alpha"
     )
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding(),
-        ) {
-            ScreenTitle(
-                text = "G-Shock Smart Sync",
-                subtitle = when {
-                    state.isPairing -> "Pairing watch…"
-                    state.isConnecting -> "Connecting to watch…"
-                    state.pairedDevices.isEmpty() -> "Ready to pair a watch"
-                    else -> state.watchName
-                },
-                trailing = {
-                    InfoButton(
-                        infoText = stringResource(R.string.connection_screen_info) +
-                            " v" + BuildConfig.VERSION_NAME
-                    )
-                },
-            )
-            SyncProgressBar(visible = state.isConnecting || state.isPairing)
-
-            WatchShowcase(
-                imageResId = resolveWatchDrawable(state.watchName),
-                isAlwaysConnected = isAlwaysConnectedWatch(state.watchName),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 16.dp),
-            )
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (state.pairedDevices.isNotEmpty()) {
-                    BusyLockContainer(locked = state.isConnecting || state.isPairing) {
-                        PairedWatchesCard(
-                            devices = state.pairedDevices,
-                            onSelect = { device ->
-                                onIntent(
-                                    PreConnectionIntent.SelectDevice(
-                                        Utils.sanitizeMacAddress(device.address),
-                                        device.name
-                                    )
-                                )
-                            },
-                            onDisassociate = { device ->
-                                onIntent(
-                                    PreConnectionIntent.DisassociateDevice(
-                                        context,
-                                        Utils.sanitizeMacAddress(device.address)
-                                    )
-                                )
-                                scope.launch(Dispatchers.IO) {
-                                    LocalDataStorage.removeDeviceAddress(context, device.address)
-                                }
-                            },
-                        )
-                    }
-                }
-
-                AppButton(
-                    text = stringResource(R.string.add_watch),
-                    onClick = {
-                        onAssociateWithUi(
-                            context,
-                            object : ICDPDelegate {
-                                override fun onChooserReady(chooserLauncher: IntentSender) {
-                                    launcher.launch(
-                                        IntentSenderRequest.Builder(chooserLauncher).build()
-                                    )
-                                }
-
-                                override fun onError(error: String) {
-                                    Timber.i(error)
-                                }
-                            }
-                        )
-                    },
-                    enabled = !state.isConnecting,
-                    style = AppButtonStyle.Primary,
-                    icon = Icons.Rounded.Add,
-                    isLoading = state.isPairing,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (state.pairedDevices.isEmpty()) pulseAlpha else 1f),
-                )
-            }
-        }
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        AppText(
+            Utils.wrapString(stringResource(R.string.add_watch), 10),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Button(
+            onClick = onClick,
+            modifier =
+                Modifier
+                    .size(56.dp)
+                    .alpha(if (isFlashing) alpha else 1f)
+                    .border(1.dp, Color.White, CircleShape),
+            shape = CircleShape,
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = Color.Black,
+                    contentColor = Color.White
+                ),
+            contentPadding = PaddingValues(0.dp)
+        ) { Icon(Icons.Default.Add, "Add", modifier = Modifier.size(32.dp)) }
     }
 }
 
+/** The connection instruction shown over the watch picture, for watches that need their own. */
+fun connectInstructionResId(watchName: String): Int? = when {
+    "OCW-S400" in watchName -> R.string.ocw_s400_connect_instruction
+    "OCW-S7000" in watchName -> R.string.ocw_s7000_connect_instruction
+    else -> null
+}
+
 @Composable
-private fun PairedWatchesCard(
-    devices: List<PreConnectionViewModel.DeviceItem>,
-    onSelect: (PreConnectionViewModel.DeviceItem) -> Unit,
-    onDisassociate: (PreConnectionViewModel.DeviceItem) -> Unit,
+fun WatchScreen(
+    imageResId: Int,
+    isAlwaysConnected: Boolean,
+    modifier: Modifier = Modifier,
+    instructionResId: Int? = null
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = "PAIRED WATCHES",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
-            )
-            devices.forEachIndexed { index, device ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(device) }
-                        .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (device.isLastUsed) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHighest
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Watch,
-                            contentDescription = null,
-                            tint = if (device.isLastUsed) MaterialTheme.colorScheme.onPrimaryContainer
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = device.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (device.isLastUsed) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.padding(end = 4.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = "Selected",
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = "Active",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                            }
-                        }
-                    }
-                    IconButton(
-                        onClick = { onDisassociate(device) },
-                        modifier = Modifier.size(36.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = "Remove watch",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
+    Box(modifier = modifier) {
+        if (instructionResId != null) {
+            WatchImageWithOverlayAlwaysConnected(Modifier, imageResId, instructionResId)
+        } else if (isAlwaysConnected) {
+            WatchImageWithOverlayAlwaysConnected(Modifier, imageResId)
+        } else {
+            WatchImageWithOverlay(Modifier, imageResId, 0.55f)
         }
     }
 }
 
 @Composable
-fun PreparingPairingDialog(visible: Boolean, onDismiss: () -> Unit) {
+fun PreparingPairingDialog(visible: Boolean, ptrConnectionViewModel: PreConnectionViewModel) {
     if (!visible) return
     AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.large,
-        title = {
-            Text(
-                text = stringResource(R.string.looking_for_a_device),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-        },
+        onDismissRequest = { ptrConnectionViewModel.hidePreparing() },
+        title = { AppText(stringResource(R.string.looking_for_a_device)) },
         text = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 Spacer(modifier = Modifier.width(16.dp))
-                Text(
-                    text = stringResource(R.string.press_and_hold_connection_button_to_continue),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                AppText(stringResource(R.string.press_and_hold_connection_button_to_continue))
             }
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(android.R.string.cancel))
-            }
+            AppButton(
+                onClick = { ptrConnectionViewModel.hidePreparing() },
+                text = stringResource(android.R.string.cancel)
+            )
         }
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun PreConnectionPreview() {
-    GShockSmartSyncTheme(darkTheme = true, dynamicColor = false) {
-        PreConnectionScreen(
-            state = PreConnectionUiState(
-                watchName = "CASIO GA-B2100",
-                pairedDevices = listOf(
-                    PreConnectionViewModel.DeviceItem("GA-B2100", "AA:BB:CC:DD:EE:01", true)
-                ),
-            ),
-            onIntent = {},
-            onAssociateWithUi = { _, _ -> },
-            onAssociate = { _, _ -> },
-        )
-    }
 }

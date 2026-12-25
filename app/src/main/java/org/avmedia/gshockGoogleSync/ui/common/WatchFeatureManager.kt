@@ -1,8 +1,14 @@
 package org.avmedia.gshockGoogleSync.ui.common
 
 import androidx.compose.runtime.mutableIntStateOf
-import org.avmedia.gshockapi.EventAction
-import org.avmedia.gshockapi.ProgressEvents
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.avmedia.gshockGoogleSync.session.SessionManager
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockapi.WatchInfo
 import timber.log.Timber
 import javax.inject.Inject
@@ -17,19 +23,22 @@ interface IWatchFeatureManager {
 }
 
 @Singleton
-class WatchFeatureManager @Inject constructor() : IWatchFeatureManager {
+class WatchFeatureManager @Inject constructor(
+    sessionManager: SessionManager
+) : IWatchFeatureManager {
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val refreshCounter = mutableIntStateOf(0)
 
     init {
-        ProgressEvents.runEventActions("WatchFeatureManager", arrayOf(
-            EventAction("DeviceName") {
-                refreshCounter.intValue++
-            },
-            EventAction("ConnectionSetupComplete") {
-                refreshCounter.intValue++
-            }
-        ))
+        // WatchInfo is a global the library fills in as the watch reports itself. Bump the counter
+        // whenever the session learns the watch name or finishes setup so observers re-read it.
+        scope.launch {
+            sessionManager.sessionState
+                .map { it.watch.name to it.isSetupComplete }
+                .distinctUntilChanged()
+                .collect { refreshCounter.intValue++ }
+        }
     }
 
     // To support a new WatchInfo feature: add one line here.
@@ -38,10 +47,11 @@ class WatchFeatureManager @Inject constructor() : IWatchFeatureManager {
         "locale.time_format" to { WatchInfo.hasTimeFormat },
         "locale.week_language" to { WatchInfo.weekLanguageSupported },
         "settings.power_saving" to { WatchInfo.hasPowerSavingMode },
+        "settings.do_not_disturb" to { WatchInfo.hasDoNotDisturb },
         "settings.multiple_fonts" to { WatchInfo.hasMultipleFonts },
         "light.auto_light" to { WatchInfo.hasAutoLight },
-        "light.duration" to { true },
-        "operation_tone.sound" to { true },
+        "light.duration" to { WatchInfo.hasLight },
+        "operation_tone.sound" to { WatchInfo.hasOperationTone },
         "operation_tone.vibrate" to { WatchInfo.vibrate },
         "time.battery" to { WatchInfo.hasBatteryLevel },
         "time.world_cities" to { WatchInfo.hasWorldCities },
@@ -49,10 +59,16 @@ class WatchFeatureManager @Inject constructor() : IWatchFeatureManager {
         "time.temperature" to { WatchInfo.hasTemperature },
         "actions.find_phone" to { WatchInfo.findButtonUserDefined },
         "actions.reminders" to { WatchInfo.hasReminders },
-        "time.step_counter" to { WatchInfo.hasStepCounter },
+        // An H5600 in a build without its health is no step counter: its steps come as a LifeLog, and reading it as a counter would start a transfer.
+        "time.step_counter" to { WatchInfo.hasStepCounter && !WatchInfoH5600Features.isHealthDisabledH5600() },
         "alarms.chime" to { WatchInfo.chimeInSettings },
         "time_adjustment.supported" to { WatchInfo.hasTimeAdjustment },
-        "time_adjustment.always_connected" to { WatchInfo.alwaysConnected }
+        "time_adjustment.always_connected" to { WatchInfo.alwaysConnected },
+        "time_adjustment.minutes" to { WatchInfo.hasTimeAdjustmentMinutes },
+        "time.timer" to { WatchInfo.hasTimer },
+        "alarms" to { WatchInfo.alarmCount > 0 },
+        "actions.configurable" to { WatchInfo.hasScratchpad },
+        "settings.watch_settings" to { WatchInfo.hasWatchSettings }
     )
 
     // To support a new WatchInfo string field: add one line here.

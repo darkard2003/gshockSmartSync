@@ -5,6 +5,9 @@
 *.ap_
 *.aab
 
+.vscode
+.idea
+
 # Files for the ART/Dalvik VM
 *.dex
 
@@ -20,8 +23,9 @@ app/build
 
 .artifacts/
 
-# Gradle files
+# Gradle and Kotlin compiler files
 .gradle/
+.kotlin/
 build/
 
 # Local configuration file (sdk path, etc)
@@ -85,3 +89,9 @@ lint/generated/
 lint/outputs/
 lint/tmp/
 # lint/reports/
+
+# IDE / assistant generated
+.idea/copilot.data.migration.*.xml
+.idea/studiobot.xml
+.idea/planningMode.xml
+.idea/appInsightsSettings.xml

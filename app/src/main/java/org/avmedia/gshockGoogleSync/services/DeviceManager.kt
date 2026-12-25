@@ -2,96 +2,63 @@ package org.avmedia.gshockGoogleSync.services
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
-import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
-import org.avmedia.gshockGoogleSync.utils.Utils
-import org.avmedia.gshockapi.EventAction
-import org.avmedia.gshockapi.ProgressEvents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import org.avmedia.gshockGoogleSync.di.GShockRepository
+import org.avmedia.gshockGoogleSync.session.SessionManager
+import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Persists the last connected device's name and address as the API reports them. */
 @Singleton
 class DeviceManager @Inject constructor(
     private val repository: GShockRepository,
+    private val sessionManager: SessionManager,
     @param:ApplicationContext private val appContext: Context
 ) {
-    private data class DeviceInfo(
-        val name: String,
-        val address: String
-    )
+    // Serial, off-main scope: storage access may block, and events must be handled in order.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
 
     init {
-        initializeEventListener()
-    }
-
-    private fun initializeEventListener() {
-        val eventActions = createEventActions()
-        ProgressEvents.runEventActions(Utils.AppHashCode(), eventActions)
-    }
-
-    private fun createEventActions(): Array<EventAction> = arrayOf(
-        EventAction("DeviceName") { handleDeviceNameEvent() },
-        EventAction("DeviceAddress") { handleDeviceAddressEvent() }
-    )
-
-    private fun handleDeviceNameEvent() {
-        ProgressEvents.getPayload("DeviceName").toString()
-            .takeIf { it.isNotEmpty() }
-            ?.let { deviceName ->
-                when {
-                    deviceName.isEmpty() -> LocalDataStorage.delete(appContext, "LastDeviceName")
-                    isValidDeviceName(deviceName) -> updateDeviceName(deviceName)
+        // Collected serially on the storage scope, so updates are handled in order.
+        scope.launch {
+            sessionManager.sessionState
+                .map { it.watch }
+                .distinctUntilChanged()
+                .collect { watch ->
+                    persistName(watch.name)
+                    persistAddress(watch.address)
+                    if (watch.address.isNotEmpty() && watch.name.isNotEmpty()) {
+                        LocalDataStorage.setDeviceName(appContext, watch.address, watch.name)
+                    }
                 }
-            }
+        }
     }
 
-    private fun isValidDeviceName(deviceName: String): Boolean =
-        deviceName.contains("CASIO") &&
-                LocalDataStorage.get(appContext, "LastDeviceName", "") != deviceName
-
-    private fun updateDeviceName(deviceName: String) {
-        LocalDataStorage.put(appContext, "LastDeviceName", deviceName)
+    private suspend fun persistName(name: String) {
+        if (name.isNotEmpty() && isNewCasioName(name)) {
+            LocalDataStorage.put(appContext, "LastDeviceName", name)
+        }
     }
 
-    private fun handleDeviceAddressEvent() {
-        ProgressEvents.getPayload("DeviceAddress").toString()
-            .takeIf { it.isNotEmpty() }
-            ?.let { deviceAddress ->
-                when {
-                    deviceAddress.isEmpty() -> LocalDataStorage.delete(
-                        appContext,
-                        "LastDeviceAddress"
-                    )
-
-                    isValidDeviceAddress(deviceAddress) -> updateDeviceAddress(deviceAddress)
-                }
-            }
-    }
-
-    private fun isValidDeviceAddress(address: String): Boolean =
-        LocalDataStorage.get(appContext, "LastDeviceAddress", "") != address &&
-                repository.validateBluetoothAddress(address)
-
-    private fun updateDeviceAddress(address: String) {
-        LocalDataStorage.put(appContext, "LastDeviceAddress", address)
-        CoroutineScope(Dispatchers.IO).launch {
+    private suspend fun persistAddress(address: String) {
+        if (address.isNotEmpty() && isNewValidAddress(address)) {
+            LocalDataStorage.put(appContext, "LastDeviceAddress", address)
             LocalDataStorage.addDeviceAddress(appContext, address)
         }
     }
 
-    fun saveLastConnectedDevice(name: String, address: String) {
-        DeviceInfo(name, address).let { deviceInfo ->
-            LocalDataStorage.put(appContext, "LastDeviceName", deviceInfo.name)
-            LocalDataStorage.put(appContext, "LastDeviceAddress", deviceInfo.address)
-        }
-    }
+    private fun isNewCasioName(name: String): Boolean =
+        name.contains("CASIO") && LocalDataStorage.get(appContext, "LastDeviceName", "") != name
 
-    fun clearLastConnectedDevice() {
-        listOf("LastDeviceName", "LastDeviceAddress").forEach { key ->
-            LocalDataStorage.delete(appContext, key)
-        }
-    }
+    private fun isNewValidAddress(address: String): Boolean =
+        LocalDataStorage.get(appContext, "LastDeviceAddress", "") != address &&
+                repository.validateBluetoothAddress(address)
 }

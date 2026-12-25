@@ -1,123 +1,100 @@
 package org.avmedia.gshockGoogleSync.ui.time
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
-import org.avmedia.gshockGoogleSync.core.ui.UiEffect
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
-import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
-import org.avmedia.gshockGoogleSync.ui.common.BusyLockContainer
-import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
-import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
-
-@Composable
-fun TimeRoute(timeViewModel: TimeViewModel = hiltViewModel()) {
-    val state by timeViewModel.state.collectAsState()
-
-    LaunchedEffect(timeViewModel) {
-        timeViewModel.effects.collect { effect ->
-            when (effect) {
-                is UiEffect.ShowSnackbar -> AppSnackbar(effect.message)
-            }
-        }
-    }
-
-    TimeScreen(
-        state = state,
-        onAction = timeViewModel::onAction,
-    )
-}
+import org.avmedia.gshockGoogleSync.ui.common.WatchFeature
 
 @Composable
 fun TimeScreen(
-    state: TimeState,
-    onAction: (TimeAction) -> Unit,
+    onOpenWatchList: () -> Unit = {},
+    timeViewModel: TimeViewModel = hiltViewModel(),
 ) {
-    val watchFeatureManager = LocalWatchFeatureManager.current
-    val isStepCounterSupported = watchFeatureManager.isCardSupported("step_counter_card")
+    val state by timeViewModel.state.collectAsState()
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            ScreenTitle(
-                text = stringResource(id = R.string.time),
-                subtitle = when {
-                    state.isSendingTime -> "Sending time to watch…"
-                    state.isSendingTimer -> "Sending timer to watch…"
-                    state.isClearingSteps -> "Clearing step history…"
-                    state.isLoading -> "Syncing from watch…"
-                    else -> null
-                },
-            )
-            SyncProgressBar(visible = state.isBusy)
-
-            BusyLockContainer(
-                locked = state.isBusy,
-                modifier = Modifier.weight(1f),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    WatchNameView(
-                        watchName = state.watchName,
-                        homeTime = state.homeTime,
-                        batteryLevel = state.batteryLevel,
-                        temperature = state.temperature,
-                        isVoiceCommandSupported = state.isVoiceCommandSupported,
-                        isVoiceVerbose = state.isVoiceVerbose,
-                        isListening = state.isListening,
-                        onSetVoiceVerbose = { onAction(TimeAction.SetVoiceVerbose(it)) },
-                        onStartVoiceCommand = { onAction(TimeAction.StartVoiceCommand) },
+    GShockSmartSyncTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                TimeTitleRow(onOpenWatchList)
+                // The stored values are on screen; the watch's come in the background. Until the watch confirmed
+                // them they stay marked (and dimmed): "updating" while it is asked, else their age.
+                val mark = HomeSnapshotStore.mark(state, System.currentTimeMillis())
+                if (mark != null) {
+                    androidx.compose.material3.Text(
+                        text = if (state.updating) stringResource(id = R.string.updating) else mark.replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(start = 16.dp),
                     )
-
-                    LocalTimeView(
-                        timeOffset = state.timeOffset,
-                        timeZoneOption = state.timeZoneOption,
-                        onSetTimeZoneOption = { onAction(TimeAction.SetTimeZoneOption(it)) },
-                        onSendTimeToWatch = { onAction(TimeAction.SendTimeToWatch) },
-                        enabled = !state.isBusy,
-                        isSending = state.isSendingTime,
-                    )
-
-                    TimerView(
-                        timerSeconds = state.timer,
-                        onSetTimer = { h, m, s -> onAction(TimeAction.SetTimer(h, m, s)) },
-                        onUpdateTimer = { onAction(TimeAction.UpdateTimer(it)) },
-                        enabled = !state.isBusy,
-                        isSending = state.isSendingTimer,
-                    )
-
-                    if (isStepCounterSupported) {
-                        StepCounterView(
-                            state = state,
-                            onAction = onAction,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
                 }
+                val dim = Modifier.alpha(if (state.fromStore) STORED_ALPHA else 1f)
+
+                LocalTimeView(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 0.dp)
+                )
+
+                WatchFeature(id = "time.timer") {
+                    TimerView(
+                        modifier =
+                            dim
+                                .fillMaxWidth()
+                    )
+                }
+
+                WatchNameView(
+                    modifier =
+                        dim
+                            .fillMaxWidth()
+                            .weight(1f)
+                )
+
+                WatchInfoView(
+                    modifier =
+                        dim
+                            .fillMaxWidth()
+                )
+
             }
+        }
+    }
+}
+
+/** How stored values not yet confirmed by the watch are drawn. */
+private const val STORED_ALPHA = 0.55f
+
+/** The title row of the Time tab: the watch list button top left ("Watches"), the title in the middle. */
+@Composable
+internal fun TimeTitleRow(onOpenWatchList: () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        ScreenTitle(stringResource(id = R.string.time), Modifier.align(Alignment.Center))
+        IconButton(onClick = onOpenWatchList, modifier = Modifier.align(Alignment.CenterStart)) {
+            Icon(
+                imageVector = Icons.Filled.Watch,
+                contentDescription = stringResource(id = R.string.watches),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
@@ -125,15 +102,5 @@ fun TimeScreen(
 @Preview(showBackground = true)
 @Composable
 fun PreviewTimeScreen() {
-    GShockSmartSyncTheme(darkTheme = true, dynamicColor = false) {
-        TimeScreen(
-            state = TimeState(
-                watchName = "CASIO GA-B2100",
-                homeTime = "CALCUTTA",
-                batteryLevel = 80,
-                temperature = 31,
-            ),
-            onAction = {},
-        )
-    }
+    TimeScreen()
 }

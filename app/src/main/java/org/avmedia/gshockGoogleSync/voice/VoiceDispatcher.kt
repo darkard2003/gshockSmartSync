@@ -4,26 +4,29 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
-import org.avmedia.gshockapi.ProgressEvents
 import org.avmedia.gshockapi.model.Event
 import org.avmedia.gshockapi.model.EventDate
 import org.avmedia.gshockapi.model.RepeatPeriod
 import timber.log.Timber
 import java.time.LocalDate
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import org.avmedia.gshockGoogleSync.ActionContainer
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 
 @Singleton
 class VoiceDispatcher @Inject constructor(
-    private val actionContainer: org.avmedia.gshockGoogleSync.ui.actions.ActionContainer,
+    private val actionContainer: ActionContainer,
     private val api: GShockRepository,
     private val intentParser: IntentParser,
     private val speechFeedback: VoiceSpeechFeedback,
     private val voiceCommandManager: Provider<VoiceCommandManager>,
     private val eventStorage: org.avmedia.gshockGoogleSync.scratchpad.EventStorage,
+    @ApplicationContext private val appContext: Context,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main)
     private var currentReminder: VoiceCommand.AddReminder? = null
@@ -224,8 +227,9 @@ class VoiceDispatcher @Inject constructor(
                 val updatedEvents = events.toMutableList()
                 updatedEvents[eventIndex] = newEvent
 
-                api.setEvents(ArrayList(updatedEvents))
-                ProgressEvents.onNext("EventsUpdated")
+                val setEventsAction =
+                    actionContainer.getAction(ActionContainer.SetEventsAction::class.java)
+                setEventsAction.runWithEvents(appContext, updatedEvents)
 
                 val dateFeedback = when (date) {
                     LocalDate.now() -> "today"

@@ -1,39 +1,46 @@
 package org.avmedia.gshockGoogleSync.ui.time
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import AppText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import org.avmedia.gshockGoogleSync.theme.TelemetryValueTextStyle
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 
 @Composable
 fun HomeTime(
-    homeTime: String,
     modifier: Modifier = Modifier,
     defaultText: String = "",
+    timeModel: TimeViewModel = hiltViewModel()
 ) {
+    val state by timeModel.state.collectAsState()
     val watchFeatureManager = LocalWatchFeatureManager.current
-    val text = if (watchFeatureManager.isFeatureSupported("time.world_cities")) {
-        homeTime
-    } else {
-        defaultText
+    var text by remember { mutableStateOf(defaultText) }
+
+    LaunchedEffect(state.homeTime) {
+        text = withContext(Dispatchers.IO) {
+            if (watchFeatureManager.isFeatureSupported("time.world_cities"))
+                state.homeTime
+            else defaultText
+        }
     }
 
-    Text(
-        text = text.ifBlank { "—" },
-        style = TelemetryValueTextStyle,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
+    AppText(
+        text = text,
+        modifier = modifier
     )
 }
 
 @Preview(showBackground = true)
 @Composable
 fun PreviewHomeTime() {
-    HomeTime(homeTime = "CALCUTTA")
+    HomeTime(Modifier, "America/Toronto")
 }

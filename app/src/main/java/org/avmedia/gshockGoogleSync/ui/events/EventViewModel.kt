@@ -1,53 +1,33 @@
 package org.avmedia.gshockGoogleSync.ui.events
 
 import android.content.Context
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.core.events.WatchEventBus
-import org.avmedia.gshockGoogleSync.core.ui.UiEffect
-import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
-import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
+import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.EventStorage
-import org.avmedia.gshockGoogleSync.ui.actions.ActionContainer
+import org.avmedia.gshockGoogleSync.ActionContainer
+import org.avmedia.gshockGoogleSync.session.ChangeTracker
+import org.avmedia.gshockGoogleSync.session.ComponentId
+import org.avmedia.gshockGoogleSync.session.SessionManager
+import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
+import org.avmedia.gshockapi.EventAction
+import org.avmedia.gshockapi.ProgressEvents
 import org.avmedia.gshockapi.model.Event
 import org.avmedia.gshockapi.model.RepeatPeriod
 import timber.log.Timber
 import javax.inject.Inject
-
-@Immutable
-data class EventsUiState(
-    val events: List<Event> = emptyList(),
-    val isManualMode: Boolean = false,
-    val maxReminders: Int = EventsModel.MAX_REMINDERS,
-    val isLoading: Boolean = true,
-    val isSending: Boolean = false,
-) {
-    val enabledCount: Int get() = events.count { it.enabled }
-    val isBusy: Boolean get() = isLoading || isSending
-}
-
-sealed interface EventIntent {
-    data object LoadEvents : EventIntent
-    data class ToggleManualMode(val enabled: Boolean) : EventIntent
-    data class ToggleEvent(val index: Int, val enabled: Boolean) : EventIntent
-    data class UpdateEvent(val index: Int, val event: Event) : EventIntent
-    data object SendToWatch : EventIntent
-}
 
 @HiltViewModel
 class EventViewModel @Inject constructor(
@@ -55,34 +35,46 @@ class EventViewModel @Inject constructor(
     private val calendarEvents: CalendarEvents,
     private val eventStorage: EventStorage,
     private val actionContainer: ActionContainer,
-    private val watchEventBus: WatchEventBus,
+    private val sessionManager: SessionManager,
     @param:ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(
-        EventsUiState(isManualMode = eventStorage.isManualMode())
-    )
-    val uiState: StateFlow<EventsUiState> = _uiState.asStateFlow()
+    private val _events = MutableStateFlow<List<Event>>(emptyList())
+    val events: StateFlow<List<Event>> = _events
 
-    private val _effects = Channel<UiEffect>(Channel.BUFFERED)
-    val effects: Flow<UiEffect> = _effects.receiveAsFlow()
+    // Compares the reminders with the ones last read from, or sent to, the watch.
+    private val changes = ChangeTracker<List<Event>>(ComponentId.EVENTS, sessionManager)
+
+    /** True while the reminders differ from what is on the watch. */
+    val isModified: StateFlow<Boolean> = sessionManager.isPendingSaveFlow(ComponentId.EVENTS)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, sessionManager.isPendingSave(ComponentId.EVENTS))
+
+    private val _isSending = MutableStateFlow(false)
+    val isSending: StateFlow<Boolean> = _isSending
+
+    private val _isManualMode = MutableStateFlow(eventStorage.isManualMode())
+    val isManualMode: StateFlow<Boolean> = _isManualMode
 
     private var loadEventsJob: Job? = null
-    private var loadSeq: Int = 0
-    private var lastSelfSendAtMs: Long = 0L
 
     init {
         refreshState()
-        observeEvents()
+        listenForUpdateRequest()
+        refreshOnSetupComplete()
     }
 
-    fun onIntent(intent: EventIntent) {
-        when (intent) {
-            EventIntent.LoadEvents -> loadEvents()
-            is EventIntent.ToggleManualMode -> toggleManualMode(intent.enabled)
-            is EventIntent.ToggleEvent -> toggleEvents(intent.index, intent.enabled)
-            is EventIntent.UpdateEvent -> updateEvent(intent.index, intent.event)
-            EventIntent.SendToWatch -> sendEventsToWatch()
+    /** Reloads when a connection finishes setup after this ViewModel was created. */
+    private fun refreshOnSetupComplete() {
+        viewModelScope.launch {
+            sessionManager.sessionState
+                .map { it.isSetupComplete }
+                .distinctUntilChanged()
+                .drop(1)
+                .filter { it }
+                .collect {
+                    if (!_isManualMode.value) // We are refreshing on new Calendar Events only, not in Manual mode
+                        refreshState()
+                }
         }
     }
 
@@ -90,7 +82,7 @@ class EventViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 eventStorage.load()
-                _uiState.update { it.copy(isManualMode = eventStorage.isManualMode()) }
+                _isManualMode.value = eventStorage.isManualMode()
                 loadEvents()
             }.onFailure {
                 Timber.e(it, "Failed to refresh state")
@@ -98,133 +90,147 @@ class EventViewModel @Inject constructor(
         }
     }
 
-    private fun loadEvents() {
-        val seq = ++loadSeq
+    /** Re-reads the events, unless the user has edits that are not yet sent to the watch. */
+    fun loadEventsUnlessModified() {
+        if (!sessionManager.isPendingSave(ComponentId.EVENTS)) loadEvents()
+    }
+
+    /**
+     * Events read from the calendar always come back with their default enabled flag. For events
+     * we already have, keep the flag as it currently is, so a re-read doesn't undo the user's
+     * choices.
+     */
+    private fun keepEnabledFlags(fresh: List<Event>): List<Event> {
+        val known = _events.value.associate { it.copy(enabled = false) to it.enabled }
+        return fresh.map { event ->
+            known[event.copy(enabled = false)]?.let { event.copy(enabled = it) } ?: event
+        }
+    }
+
+    fun loadEvents() {
         loadEventsJob?.cancel()
         loadEventsJob = viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            try {
-                runCatching {
-                    if (_uiState.value.isManualMode) {
-                        val loadedEvents = api.getEventsFromWatch()
-                            .take(EventsModel.MAX_REMINDERS)
-                            .toMutableList()
+            runCatching {
+                if (_isManualMode.value) {
+                    val loadedEvents = api.getEventsFromWatch()
+                        .take(EventsModel.MAX_REMINDERS)
+                        .toMutableList()
 
-                        while (loadedEvents.size < EventsModel.MAX_REMINDERS) {
-                            loadedEvents.add(
-                                Event(
-                                    "",
-                                    EventsModel.createEventDate(
-                                        System.currentTimeMillis(),
-                                        java.time.ZoneId.systemDefault()
-                                    ),
-                                    null,
-                                    repeatPeriod = RepeatPeriod.NEVER,
-                                    daysOfWeek = null,
-                                    enabled = false,
-                                    incompatible = false
-                                )
+                    while (loadedEvents.size < EventsModel.MAX_REMINDERS) {
+                        loadedEvents.add(
+                            Event(
+                                "",
+                                EventsModel.createEventDate(
+                                    System.currentTimeMillis(),
+                                    java.time.ZoneId.systemDefault()
+                                ),
+                                null,
+                                repeatPeriod = RepeatPeriod.NEVER,
+                                daysOfWeek = null,
+                                enabled = false,
+                                incompatible = false
                             )
-                        }
-                        _uiState.update { it.copy(events = loadedEvents) }
-                        EventsModel.refresh(ArrayList(loadedEvents))
-                    } else {
-                        val loadedEvents = calendarEvents.getEventsFromCalendar()
-                            .take(EventsModel.MAX_REMINDERS)
-                        _uiState.update { it.copy(events = loadedEvents) }
-                        EventsModel.refresh(ArrayList(loadedEvents))
+                        )
                     }
-                }.onFailure {
-                    if (it !is CancellationException) {
-                        _effects.trySend(UiEffect.ShowSnackbar("Error: ${it.message}"))
-                    }
+                    _events.value = loadedEvents
+                    EventsModel.refresh(ArrayList(loadedEvents))
+                    changes.setBaseline(loadedEvents.toList(), loadedEvents)
+                } else {
+                    val loadedEvents = keepEnabledFlags(calendarEvents.getEventsFromCalendar())
+                        .take(EventsModel.MAX_REMINDERS)
+                    _events.value = loadedEvents
+                    EventsModel.refresh(ArrayList(loadedEvents))
+                    changes.setBaseline(loadedEvents.toList(), loadedEvents)
                 }
-            } finally {
-                if (seq == loadSeq) {
-                    _uiState.update { it.copy(isLoading = false) }
+            }.onFailure {
+                if (it !is kotlinx.coroutines.CancellationException) {
+                    AppSnackbar("Error: ${it.message}")
                 }
             }
         }
     }
 
-    private fun toggleManualMode(enabled: Boolean) {
+    fun toggleManualMode(enabled: Boolean) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isManualMode = enabled) }
+            _isManualMode.value = enabled
             eventStorage.setManualMode(enabled)
             eventStorage.save()
             loadEvents()
         }
     }
 
-    private fun updateEvent(index: Int, event: Event) {
-        _uiState.update { current ->
-            val updated = current.events.toMutableList().apply {
-                if (index in indices) this[index] = event
-            }
-            EventsModel.refresh(ArrayList(updated))
-            current.copy(events = updated)
+    fun updateEvent(index: Int, event: Event) {
+        _events.value = _events.value.toMutableList().apply {
+            this[index] = event
         }
+        EventsModel.refresh(ArrayList(_events.value))
+        changes.update(_events.value)
     }
 
-    private fun toggleEvents(index: Int, isEnabled: Boolean) {
-        _uiState.update { current ->
-            val updated = current.events.toMutableList().apply {
-                if (index in indices) this[index] = this[index].copy(enabled = isEnabled)
-            }
-            EventsModel.refresh(ArrayList(updated))
-            current.copy(events = updated)
+    fun toggleEvents(index: Int, isEnabled: Boolean) {
+        _events.value = _events.value.toMutableList().apply {
+            this[index] = this[index].copy(enabled = isEnabled)
         }
+        EventsModel.refresh(ArrayList(_events.value))
+        changes.update(_events.value)
     }
 
-    private fun observeEvents() {
-        watchEventBus.observe("CalendarUpdated", "EventsUpdated", "DeviceName", "ConnectionSetupComplete")
-            .onEach { event ->
-                when (event.name) {
-                    "CalendarUpdated" -> {
-                        if (!_uiState.value.isManualMode) {
-                            Timber.d("CalendarUpdated, events: ${EventsModel.events.size}")
-                            @Suppress("UNCHECKED_CAST")
-                            val newEvents = event.payload as? List<Event> ?: return@onEach
-                            _uiState.update { it.copy(events = newEvents) }
-                            EventsModel.refresh(ArrayList(newEvents))
-                        }
-                    }
+    private var eventSubscription: AutoCloseable? = null
 
-                    "EventsUpdated" -> {
-                        val recentlySent = _uiState.value.isSending ||
-                            (System.currentTimeMillis() - lastSelfSendAtMs) < 1_000L
-                        if (!recentlySent) {
-                            loadEvents()
-                        }
-                    }
+    override fun onCleared() {
+        eventSubscription?.close()
+    }
 
-                    "DeviceName", "ConnectionSetupComplete" -> {
-                        if (!_uiState.value.isManualMode) {
-                            refreshState()
-                        }
-                    }
+    private fun listenForUpdateRequest() {
+        val eventActions = arrayOf(
+            EventAction("CalendarUpdated") {
+                if (!_isManualMode.value) {
+                    Timber.d("CalendarUpdated, events: ${EventsModel.events.size}")
+                    @Suppress("UNCHECKED_CAST")
+                    val newEvents =
+                        keepEnabledFlags(ProgressEvents.getPayload("CalendarUpdated") as List<Event>)
+                    _events.value = newEvents
+                    EventsModel.refresh(ArrayList(newEvents))
+                    // Unsent edits were carried over, so compare with the old baseline.
+                    changes.update(newEvents)
+                }
+            },
+            EventAction("EventsUpdated") {
+                @Suppress("UNCHECKED_CAST")
+                val payload = ProgressEvents.getPayload("EventsUpdated") as? List<Event>
+                if (_isManualMode.value && payload != null) {
+                    _events.value = payload
+                    EventsModel.refresh(ArrayList(payload))
+                    changes.setBaseline(payload.toList(), payload)
+                } else {
+                    loadEvents()
                 }
             }
-            .launchIn(viewModelScope)
+        )
+
+        eventSubscription = ProgressEvents.subscribe(eventActions)
     }
 
-    private fun sendEventsToWatch() {
-        if (_uiState.value.isSending) return
+    fun sendEventsToWatch() {
         viewModelScope.launch {
-            val startMs = System.currentTimeMillis()
-            lastSelfSendAtMs = startMs
-            _uiState.update { it.copy(isSending = true) }
+            if (_isSending.value) return@launch
+
+            val setEventsAction =
+                actionContainer.getAction(ActionContainer.SetEventsAction::class.java)
+            if (!setEventsAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
+                return@launch
+            }
+            _isSending.value = true
             try {
-                val setEventsAction =
-                    actionContainer.getAction(ActionContainer.SetEventsAction::class.java)
-                if (!setEventsAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
-                    return@launch
+                // Disable the Send button right away; it is re-enabled below only if the send fails.
+                val sent = _events.value
+                val previousBaseline = changes.baseline()
+                changes.setBaseline(sent, sent)
+                if (!setEventsAction.runWithEvents(appContext, sent)) {
+                    changes.setBaseline(previousBaseline, _events.value)
                 }
-                setEventsAction.runWithEvents(appContext, _uiState.value.events)
-                ensureMinBusyDuration(startMs, 1_100L)
             } finally {
-                lastSelfSendAtMs = System.currentTimeMillis()
-                _uiState.update { it.copy(isSending = false) }
+                _isSending.value = false
             }
         }
     }
