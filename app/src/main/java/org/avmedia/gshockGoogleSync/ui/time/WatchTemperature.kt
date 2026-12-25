@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat.getSystemService
 import kotlinx.coroutines.Dispatchers
@@ -48,7 +49,16 @@ fun WatchTemperatureContent(
     isNormalButtonPressed: Boolean,
     temperature: Int
 ) {
-    var temperatureText by remember { mutableStateOf("") }
+    val isInspection = LocalInspectionMode.current
+    var temperatureText by remember(temperature, isInspection) {
+        mutableStateOf(
+            if (isInspection && hasTemperature && isConnected && isNormalButtonPressed) {
+                "$temperature°C"
+            } else {
+                ""
+            }
+        )
+    }
     val context = LocalContext.current
 
     val isHighTemp = temperature >= 40
@@ -64,6 +74,7 @@ fun WatchTemperatureContent(
     )
 
     LaunchedEffect(temperature) {
+        if (isInspection) return@LaunchedEffect
         if (hasTemperature && isConnected && isNormalButtonPressed) {
             launch(Dispatchers.IO) {
                 val tm = getSystemService(context, TelephonyManager::class.java)
@@ -98,10 +109,12 @@ fun WatchTemperatureContent(
 @Preview(showBackground = true)
 @Composable
 fun PreviewWatchTemperatureNormal() {
-    WatchTemperatureContent(
-        hasTemperature = true,
-        isConnected = true,
-        isNormalButtonPressed = true,
-        temperature = 25
-    )
+    org.avmedia.gshockGoogleSync.ui.common.PreviewContainer {
+        WatchTemperatureContent(
+            hasTemperature = true,
+            isConnected = true,
+            isNormalButtonPressed = true,
+            temperature = 25
+        )
+    }
 }

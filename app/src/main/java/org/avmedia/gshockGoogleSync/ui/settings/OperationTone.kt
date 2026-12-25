@@ -28,10 +28,18 @@ fun OperationalTone(
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by settingsViewModel.state.collectAsState()
-    val watchFeatureManager = LocalWatchFeatureManager.current
     val operationToneSetting =
         state.settingsMap[SettingsViewModel.OperationSound::class.java] as? SettingsViewModel.OperationSound
             ?: return
+    OperationalToneContent(operationToneSetting = operationToneSetting, onUpdate = onUpdate)
+}
+
+@Composable
+internal fun OperationalToneContent(
+    operationToneSetting: SettingsViewModel.OperationSound,
+    onUpdate: (SettingsViewModel.OperationSound) -> Unit,
+) {
+    val watchFeatureManager = LocalWatchFeatureManager.current
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {

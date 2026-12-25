@@ -58,8 +58,10 @@ fun BasicSettings(
 @Preview(showBackground = true)
 @Composable
 fun PreviewBasicSettings() {
-    BasicSettings(
-        title = "Basic Settings",
-        isSwitchOn = true,
-        onSwitchToggle = {})
+    org.avmedia.gshockGoogleSync.ui.common.PreviewContainer {
+        BasicSettings(
+            title = "Basic Settings",
+            isSwitchOn = true,
+            onSwitchToggle = {})
+    }
 }

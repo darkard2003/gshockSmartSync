@@ -157,5 +157,7 @@ fun convertSecondsToTime(totalSeconds: Int): Triple<Int, Int, Int> {
 @Preview(showBackground = true)
 @Composable
 fun PreviewTimerView() {
-    TimerView(timerSeconds = 300, onSetTimer = { _, _, _ -> }, onUpdateTimer = {})
+    org.avmedia.gshockGoogleSync.ui.common.PreviewContainer {
+        TimerView(timerSeconds = 300, onSetTimer = { _, _, _ -> }, onUpdateTimer = {})
+    }
 }

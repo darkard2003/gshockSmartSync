@@ -44,6 +44,29 @@ fun PhoneView(actionsViewModel: ActionsViewModel = hiltViewModel()) {
             actionsViewModel.phoneNumber().takeIf { it.isNotBlank() }?.trim() ?: defaultPhone
         )
     }
+    PhoneViewContent(
+        isEnabled = isEnabled,
+        phoneNumber = phoneNumber,
+        defaultPhone = defaultPhone,
+        onEnabledChange = { newValue ->
+            isEnabled = newValue
+            actionsViewModel.setEnabled(ActionContainer.PhoneDialAction::class.java, newValue)
+        },
+        onPhoneNumberChanged = { newPhone ->
+            phoneNumber = newPhone
+            actionsViewModel.setPhoneNumber(newPhone)
+        },
+    )
+}
+
+@Composable
+internal fun PhoneViewContent(
+    isEnabled: Boolean,
+    phoneNumber: String,
+    defaultPhone: String = "000-000-0000",
+    onEnabledChange: (Boolean) -> Unit,
+    onPhoneNumberChanged: (String) -> Unit,
+) {
     var showDialog by remember { mutableStateOf(false) }
 
     val badgeColor = if (isEnabled) {
@@ -115,9 +138,8 @@ fun PhoneView(actionsViewModel: ActionsViewModel = hiltViewModel()) {
                         onDismiss = { showDialog = false },
                         onPhoneNumberValidated = { newValue ->
                             val newPhone = newValue.ifEmpty { defaultPhone }
-                            phoneNumber = newPhone
                             showDialog = false
-                            actionsViewModel.setPhoneNumber(newPhone)
+                            onPhoneNumberChanged(newPhone)
                         }
                     )
                 }
@@ -125,10 +147,7 @@ fun PhoneView(actionsViewModel: ActionsViewModel = hiltViewModel()) {
 
             AppSwitch(
                 checked = isEnabled,
-                onCheckedChange = { newValue ->
-                    isEnabled = newValue
-                    actionsViewModel.setEnabled(ActionContainer.PhoneDialAction::class.java, newValue)
-                },
+                onCheckedChange = onEnabledChange,
             )
         }
     }

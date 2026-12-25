@@ -30,22 +30,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.unit.dp
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
+import org.avmedia.gshockapi.model.StepCounterData
 
 @Composable
 fun HealthScreen() {
     var showProfileDialog by remember { mutableStateOf(false) }
     val healthViewModel: HealthViewModel = hiltViewModel()
     val state by healthViewModel.state.collectAsState()
+    val isH5600 = WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)
     // DW-H5600: until its LifeLog arrives, show only the loading message
-    val waitingForLifeLog = WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH) &&
+    val waitingForLifeLog = isH5600 &&
             state.stepCounterData.h5600 == null && state.lifeLogLoading
 
     // Every open shows the stored day at once and starts one read by itself (none within a minute of the last).
@@ -60,98 +63,132 @@ fun HealthScreen() {
     }
 
     GShockSmartSyncTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                ScreenTitle(
-                    stringResource(id = R.string.health),
-                    Modifier
+        HealthContent(
+            state = state,
+            isH5600 = isH5600,
+            waitingForLifeLog = waitingForLifeLog,
+            onOpenProfile = { showProfileDialog = true },
+            h5600Extras = {
+                // DW-H5600 LifeLog details (nothing is shown for other watches)
+                DwH5600LifeLogCard(
+                    data = state.stepCounterData,
+                    lifeLogLoading = state.lifeLogLoading,
+                    modifier = Modifier.fillMaxWidth()
                 )
 
-                if (waitingForLifeLog) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 3.dp
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(id = R.string.loading_lifelog_short),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Steps card — shows Today, Hourly, and Daily panels all at once
-                        StepCounterView(
-                            modifier = Modifier.fillMaxWidth(),
-                            healthViewModel = healthViewModel
-                        )
-
-                        // DW-H5600 LifeLog details (nothing is shown for other watches)
-                        DwH5600LifeLogCard(
-                            data = state.stepCounterData,
-                            lifeLogLoading = state.lifeLogLoading,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        // Week and month charts, calendar and export of what the watch has delivered so far
-                        if (WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) {
-                            org.avmedia.gshockGoogleSync.ui.health.history.HistorySection(Modifier.fillMaxWidth())
-                            org.avmedia.gshockGoogleSync.ui.health.history.WorkoutsSection(Modifier.fillMaxWidth())
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-
-                    // Profile button anchored to the bottom of the screen
-                    if (!WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) {
-                        ButtonsRow(
-                            buttons = listOf(
-                                ButtonData(
-                                    text = stringResource(id = R.string.profile),
-                                    onClick = { showProfileDialog = true }
-                                )
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
+                // Week and month charts, calendar and export of what the watch has delivered so far
+                if (isH5600) {
+                    org.avmedia.gshockGoogleSync.ui.health.history.HistorySection(Modifier.fillMaxWidth())
+                    org.avmedia.gshockGoogleSync.ui.health.history.WorkoutsSection(Modifier.fillMaxWidth())
                 }
-
-                if (state.updating) {
-                    Text(
-                        text = stringResource(id = R.string.updating),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-            }
-        }
+            },
+        )
     }
 
     // Exercise profile dialog — shown when user taps the Profile button
-    if (showProfileDialog && !WatchInfoH5600Features.registry.isAvailable(H5600Feature.HEALTH)) {
+    if (showProfileDialog && !isH5600) {
         ProfileDialog(
             onDismiss = { showProfileDialog = false }
         )
     }
 }
 
-@Preview(showBackground = true)
+@Composable
+internal fun HealthContent(
+    state: HealthState,
+    isH5600: Boolean = false,
+    waitingForLifeLog: Boolean = false,
+    onOpenProfile: () -> Unit = {},
+    h5600Extras: @Composable () -> Unit = {},
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            ScreenTitle(
+                stringResource(id = R.string.health),
+                Modifier
+            )
+
+            if (waitingForLifeLog) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            strokeWidth = 3.dp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(id = R.string.loading_lifelog_short),
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Steps card — shows Today, Hourly, and Daily panels all at once
+                    StepCounterContent(
+                        state = state,
+                        isDwH5600 = isH5600,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    h5600Extras()
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                // Profile button anchored to the bottom of the screen
+                if (!isH5600) {
+                    ButtonsRow(
+                        buttons = listOf(
+                            ButtonData(
+                                text = stringResource(id = R.string.profile),
+                                onClick = onOpenProfile,
+                            )
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            if (state.updating) {
+                Text(
+                    text = stringResource(id = R.string.updating),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
+    }
+}
+
+@ThemePreviews
 @Composable
 fun PreviewHealthScreen() {
-    HealthScreen()
+    PreviewContainer {
+        HealthContent(
+            state = HealthState(
+                stepCounterData = StepCounterData(
+                    dayOfWeek = 6,
+                    month = 12,
+                    dayOfMonth = 26,
+                    hourlySteps = listOf(120, 480, 910, 640, 320, 850, 1120, 740, 560, 430),
+                    dailyHistory = listOf(6200, 8100, 5400, 9300, 7800, 8950),
+                    currentDaySteps = 7420,
+                ),
+                stepGoal = 10000,
+                distanceKm = 5.4f,
+                calories = 390f,
+            ),
+        )
+    }
 }

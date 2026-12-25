@@ -28,6 +28,8 @@ import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.NotificationSoundCodec
 
 private enum class Picker { Pattern }
@@ -47,6 +49,27 @@ fun NotificationSettingsContent(
     ui: NotificationSettingsUi,
     onBack: () -> Unit,
     viewModel: NotificationSettingsViewModel,
+) = NotificationSettingsContent(
+    ui = ui,
+    onBack = onBack,
+    onSoundMode = viewModel::setSoundMode,
+    onVibrationMode = viewModel::setVibrationMode,
+    onSoundEvent = viewModel::setSoundEvent,
+    onVibrationEvent = viewModel::setVibrationEvent,
+    onPattern = viewModel::setPattern,
+    onRefresh = viewModel::refresh,
+)
+
+@Composable
+internal fun NotificationSettingsContent(
+    ui: NotificationSettingsUi,
+    onBack: () -> Unit,
+    onSoundMode: (Int) -> Unit,
+    onVibrationMode: (Int) -> Unit,
+    onSoundEvent: (Int, Boolean) -> Unit,
+    onVibrationEvent: (Int, Boolean) -> Unit,
+    onPattern: (Int) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     var picker by remember { mutableStateOf<Picker?>(null) }
     val can = !ui.working
@@ -61,8 +84,8 @@ fun NotificationSettingsContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AppText(text = NOTIFICATION_SOUNDS_INTRO, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-            ModeRow("Sound", s?.soundMode, can && s != null, viewModel::setSoundMode)
-            ModeRow("Vibration", s?.vibrationMode, can && s != null, viewModel::setVibrationMode)
+            ModeRow("Sound", s?.soundMode, can && s != null, onSoundMode)
+            ModeRow("Vibration", s?.vibrationMode, can && s != null, onVibrationMode)
             // The GBX-H5600 sends no pattern byte: the row is hidden then (a read that failed still shows "-").
             if (s == null || s.pattern != null) {
                 ValueRow("Sound pattern", s?.pattern?.let { NotificationSoundCodec.PATTERNS[it] } ?: "-", can && s != null) { picker = Picker.Pattern }
@@ -78,20 +101,46 @@ fun NotificationSettingsContent(
                         sound = if (soundCustom) s.soundOn(event) else null,
                         vibration = if (vibrationCustom) s.vibrationOn(event) else null,
                         enabled = can,
-                        onSound = { viewModel.setSoundEvent(event, it) },
-                        onVibration = { viewModel.setVibrationEvent(event, it) },
+                        onSound = { onSoundEvent(event, it) },
+                        onVibration = { onVibrationEvent(event, it) },
                     )
                 }
             }
             val text = if (ui.working) "Talking to the watch..." else ui.message
             if (text != null) AppText(text = text, modifier = Modifier.padding(12.dp))
         }
-        ButtonsRow(buttons = listOf(ButtonData("Read again", viewModel::refresh, enabled = can)))
+        ButtonsRow(buttons = listOf(ButtonData("Read again", onRefresh, enabled = can)))
     }
     val close = { picker = null }
     when (picker) {
-        Picker.Pattern -> s?.pattern?.let { current -> ChoiceDialog("Sound pattern", NotificationSoundCodec.PATTERNS, current, { close(); viewModel.setPattern(it) }, close) } ?: Unit
+        Picker.Pattern -> s?.pattern?.let { current -> ChoiceDialog("Sound pattern", NotificationSoundCodec.PATTERNS, current, { close(); onPattern(it) }, close) } ?: Unit
         null -> Unit
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun NotificationSettingsScreenPreview() {
+    SubScreenPreviewWrapper {
+        NotificationSettingsContent(
+            ui = NotificationSettingsUi(
+                sounds = NotificationSoundCodec.Setting(
+                    NotificationSoundCodec.CUSTOM,
+                    NotificationSoundCodec.CUSTOM,
+                    0x0105,
+                    0x4002,
+                    2,
+                ),
+                message = "Sound pattern saved.",
+            ),
+            onBack = {},
+            onSoundMode = {},
+            onVibrationMode = {},
+            onSoundEvent = { _, _ -> },
+            onVibrationEvent = { _, _ -> },
+            onPattern = {},
+            onRefresh = {},
+        )
     }
 }
 

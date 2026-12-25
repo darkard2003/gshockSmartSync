@@ -32,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 
 import org.avmedia.gshockapi.EventAction
 import org.avmedia.gshockapi.ProgressEvents
@@ -61,15 +63,17 @@ object ActionNameHandler {
 
 @Composable
 fun RunActionsScreen() {
-    val scrollState = rememberScrollState()
-    var actionNamesText by remember { mutableStateOf("") }
-
     val derivedActionNamesText by remember {
         derivedStateOf { ActionNameHandler.actionNamesText.value }
     }
+    RunActionsContent(actionNamesText = derivedActionNamesText)
+}
 
-    LaunchedEffect(derivedActionNamesText) {
-        actionNamesText = derivedActionNamesText
+@Composable
+internal fun RunActionsContent(actionNamesText: String) {
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(actionNamesText) {
         scrollState.animateScrollTo(scrollState.maxValue)
     }
 
@@ -137,5 +141,23 @@ fun RunFindPhoneScreen() {
                 .padding(horizontal = 16.dp),
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun RunActionsScreenPreview() {
+    PreviewContainer {
+        RunActionsContent(
+            actionNamesText = "\u2192 Set Time\n\u2192 Set Reminders\n\u2192 Toggle Flashlight"
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun RunFindPhoneScreenPreview() {
+    PreviewContainer {
+        RunFindPhoneScreen()
     }
 }

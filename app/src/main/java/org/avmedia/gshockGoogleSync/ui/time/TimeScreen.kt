@@ -19,14 +19,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
-import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
 import org.avmedia.gshockGoogleSync.ui.common.BusyLockContainer
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
 import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockGoogleSync.ui.common.WatchFeature
 
 @Composable
@@ -46,6 +46,23 @@ fun TimeScreen(
         else -> null
     }
 
+    TimeContent(
+        state = state,
+        isTimerModified = isTimerModified,
+        statusBadge = statusBadge,
+        onOpenWatchList = onOpenWatchList,
+        onAction = timeViewModel::onAction,
+    )
+}
+
+@Composable
+internal fun TimeContent(
+    state: TimeState,
+    isTimerModified: Boolean,
+    statusBadge: String?,
+    onOpenWatchList: () -> Unit,
+    onAction: (TimeAction) -> Unit,
+) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
             TimeTitleRow(
@@ -78,16 +95,16 @@ fun TimeScreen(
                         isVoiceCommandSupported = state.isVoiceCommandSupported,
                         isVoiceVerbose = state.isVoiceVerbose,
                         isListening = state.isListening,
-                        onSetVoiceVerbose = { timeViewModel.onAction(TimeAction.SetVoiceVerbose(it)) },
-                        onStartVoiceCommand = { timeViewModel.onAction(TimeAction.StartVoiceCommand) },
+                        onSetVoiceVerbose = { onAction(TimeAction.SetVoiceVerbose(it)) },
+                        onStartVoiceCommand = { onAction(TimeAction.StartVoiceCommand) },
                         statusBadge = statusBadge,
                     )
 
                     LocalTimeView(
                         timeOffset = state.timeOffset,
                         timeZoneOption = state.timeZoneOption,
-                        onSetTimeZoneOption = { timeViewModel.onAction(TimeAction.SetTimeZoneOption(it)) },
-                        onSendTimeToWatch = { timeViewModel.onAction(TimeAction.SendTimeToWatch) },
+                        onSetTimeZoneOption = { onAction(TimeAction.SetTimeZoneOption(it)) },
+                        onSendTimeToWatch = { onAction(TimeAction.SendTimeToWatch) },
                         enabled = !state.isBusy,
                         isSending = state.isSendingTime,
                     )
@@ -95,8 +112,8 @@ fun TimeScreen(
                     WatchFeature(id = "time.timer") {
                         TimerView(
                             timerSeconds = state.timer,
-                            onSetTimer = { h, m, s -> timeViewModel.onAction(TimeAction.SetTimer(h, m, s)) },
-                            onUpdateTimer = { timeViewModel.onAction(TimeAction.UpdateTimer(it)) },
+                            onSetTimer = { h, m, s -> onAction(TimeAction.SetTimer(h, m, s)) },
+                            onUpdateTimer = { onAction(TimeAction.UpdateTimer(it)) },
                             enabled = !state.isBusy && isTimerModified,
                             isSending = state.isSendingTimer,
                         )
@@ -130,22 +147,26 @@ internal fun TimeTitleRow(
     )
 }
 
-@Preview(showBackground = true)
+@ThemePreviews
 @Composable
 fun PreviewTimeScreen() {
-    GShockSmartSyncTheme(darkTheme = true, dynamicColor = false) {
-        Surface(color = MaterialTheme.colorScheme.background) {
-            WatchNameView(
+    PreviewContainer {
+        TimeContent(
+            state = TimeState(
                 watchName = "CASIO GA-B2100",
                 homeTime = "CALCUTTA",
-                batteryLevel = 80,
-                temperature = 31,
+                batteryLevel = 85,
+                temperature = 25,
+                timer = 300,
                 isVoiceCommandSupported = true,
                 isVoiceVerbose = true,
-                isListening = false,
-                onSetVoiceVerbose = {},
-                onStartVoiceCommand = {},
-            )
-        }
+                updating = false,
+                fromStore = false,
+            ),
+            isTimerModified = false,
+            statusBadge = null,
+            onOpenWatchList = {},
+            onAction = {},
+        )
     }
 }

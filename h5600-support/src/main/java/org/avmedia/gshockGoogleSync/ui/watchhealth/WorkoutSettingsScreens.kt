@@ -28,6 +28,8 @@ import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.ActivityFaceCodec
 import org.avmedia.gshockapi.io.ActivityListCodec
 import org.avmedia.gshockapi.io.ActivityModels
@@ -105,6 +107,37 @@ fun WorkoutActivityContent(
     ui: WorkoutActivityUi,
     onBack: () -> Unit,
     viewModel: WorkoutActivityViewModel,
+) = WorkoutActivityContent(
+    ui = ui,
+    onBack = onBack,
+    onAutoPause = viewModel::setAutoPause,
+    onAutoRunDetection = viewModel::setAutoRunDetection,
+    onPhoneLocation = viewModel::setPhoneLocation,
+    onInZoneNotice = viewModel::setInZoneNotice,
+    onUseTarget = viewModel::setUseTarget,
+    onZoneAlert = viewModel::setZoneAlert,
+    onHeartRateMode = viewModel::setHeartRateMode,
+    onDistanceRepeat = viewModel::setDistanceRepeat,
+    onCaloriesRepeat = viewModel::setCaloriesRepeat,
+    onAltitudeRepeat = viewModel::setAltitudeRepeat,
+    onRefresh = viewModel::refresh,
+)
+
+@Composable
+internal fun WorkoutActivityContent(
+    ui: WorkoutActivityUi,
+    onBack: () -> Unit,
+    onAutoPause: (Boolean) -> Unit,
+    onAutoRunDetection: (Boolean) -> Unit,
+    onPhoneLocation: (Boolean) -> Unit,
+    onInZoneNotice: (Boolean) -> Unit,
+    onUseTarget: (Boolean) -> Unit,
+    onZoneAlert: (Boolean) -> Unit,
+    onHeartRateMode: (Int) -> Unit,
+    onDistanceRepeat: (Int) -> Unit,
+    onCaloriesRepeat: (Int) -> Unit,
+    onAltitudeRepeat: (Int) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     var picker by remember { mutableStateOf<String?>(null) }
     val can = !ui.working
@@ -119,16 +152,16 @@ fun WorkoutActivityContent(
         ) {
             Section("Auto lap and pause")
             val run = ui.run
-            SwitchRow("Auto pause", run?.autoPause ?: false, can && run != null) { viewModel.setAutoPause(it) }
-            SwitchRow("Auto run detection", run?.trainingAlerts ?: false, can && run != null) { viewModel.setAutoRunDetection(it) }
-            SwitchRow("Use the phone's location", run?.phoneLocation ?: false, can && run != null) { viewModel.setPhoneLocation(it) }
+            SwitchRow("Auto pause", run?.autoPause ?: false, can && run != null, onChange = onAutoPause)
+            SwitchRow("Auto run detection", run?.trainingAlerts ?: false, can && run != null, onChange = onAutoRunDetection)
+            SwitchRow("Use the phone's location", run?.phoneLocation ?: false, can && run != null, onChange = onPhoneLocation)
             Section("Heart rate")
             val hr = ui.heartRate
             val flags = ui.heartRateFlags
             ValueRow("Measurement", hr?.let { HEART_RATE_MODES[it.mode] } ?: NO_ANSWER, can && hr != null) { picker = "hr" }
-            SwitchRow("In-zone notice", flags?.inZoneNotice ?: false, can && flags != null) { viewModel.setInZoneNotice(it) }
-            SwitchRow("Use target", flags?.useTarget ?: false, can && flags != null) { viewModel.setUseTarget(it) }
-            SwitchRow("Zone alert", flags?.zoneAlert ?: false, can && flags != null) { viewModel.setZoneAlert(it) }
+            SwitchRow("In-zone notice", flags?.inZoneNotice ?: false, can && flags != null, onChange = onInZoneNotice)
+            SwitchRow("Use target", flags?.useTarget ?: false, can && flags != null, onChange = onUseTarget)
+            SwitchRow("Zone alert", flags?.zoneAlert ?: false, can && flags != null, onChange = onZoneAlert)
             ValueRow("Target zone and limits", hr?.let { "Zone ${it.zone}, ${it.lowBpm} to ${it.highBpm} bpm" } ?: NO_ANSWER, false, note = "Read only")
             Section("Training alerts")
 
@@ -149,19 +182,61 @@ fun WorkoutActivityContent(
             val text = if (ui.working) "Talking to the watch..." else ui.message
             if (text != null) AppText(text = text, modifier = Modifier.padding(12.dp))
         }
-        ButtonsRow(buttons = listOf(ButtonData("Read again", viewModel::refresh, enabled = can)))
+        ButtonsRow(buttons = listOf(ButtonData("Read again", onRefresh, enabled = can)))
     }
     val close = { picker = null }
     val hr = ui.heartRate
     val alerts = ui.alerts
     when (picker) {
-        "hr" -> if (hr != null) ChoiceDialog("Heart rate measurement", HEART_RATE_MODES, hr.mode, { close(); viewModel.setHeartRateMode(it) }, close)
+        "hr" -> if (hr != null) ChoiceDialog("Heart rate measurement", HEART_RATE_MODES, hr.mode, { close(); onHeartRateMode(it) }, close)
 
-        "distance" -> if (alerts != null) ChoiceDialog("Distance alert", REPEAT_OPTIONS, repeatIndex(alerts.distanceRepeat), { close(); viewModel.setDistanceRepeat(repeatValue(it)) }, close)
-        "calories" -> if (alerts != null) ChoiceDialog("Calories alert", REPEAT_OPTIONS, repeatIndex(alerts.caloriesRepeat), { close(); viewModel.setCaloriesRepeat(repeatValue(it)) }, close)
-        "altitude" -> if (alerts != null) ChoiceDialog("Altitude alert", REPEAT_OPTIONS, repeatIndex(alerts.altitudeRepeat), { close(); viewModel.setAltitudeRepeat(repeatValue(it)) }, close)
+        "distance" -> if (alerts != null) ChoiceDialog("Distance alert", REPEAT_OPTIONS, repeatIndex(alerts.distanceRepeat), { close(); onDistanceRepeat(repeatValue(it)) }, close)
+        "calories" -> if (alerts != null) ChoiceDialog("Calories alert", REPEAT_OPTIONS, repeatIndex(alerts.caloriesRepeat), { close(); onCaloriesRepeat(repeatValue(it)) }, close)
+        "altitude" -> if (alerts != null) ChoiceDialog("Altitude alert", REPEAT_OPTIONS, repeatIndex(alerts.altitudeRepeat), { close(); onAltitudeRepeat(repeatValue(it)) }, close)
 
         else -> Unit
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun WorkoutSettingsListPreview() {
+    SubScreenPreviewWrapper {
+        WorkoutSettingsListContent(
+            ui = WorkoutListUi(activities = listOf(1, 2, 3, 6, 7)),
+            onBack = {},
+            onRefresh = {},
+            onOpen = {},
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun WorkoutActivityPreview() {
+    SubScreenPreviewWrapper {
+        WorkoutActivityContent(
+            ui = WorkoutActivityUi(
+                activity = 1,
+                run = org.avmedia.gshockapi.io.RunMeasurementCodec.Setting(true, false, true, 1000, 3),
+                heartRate = org.avmedia.gshockapi.io.HeartRateSettingCodec.Setting(1, 2, 120, 150),
+                heartRateFlags = org.avmedia.gshockapi.io.HeartRateFlagsCodec.Flags(true, false, true),
+                alerts = TrainingAlertCodec.Setting(300, 600, 1, 1000, 2000, 2, 50, 0, 100),
+                screens = listOf(listOf(2, 3, 7), listOf(11, 19, 0)),
+            ),
+            onBack = {},
+            onAutoPause = {},
+            onAutoRunDetection = {},
+            onPhoneLocation = {},
+            onInZoneNotice = {},
+            onUseTarget = {},
+            onZoneAlert = {},
+            onHeartRateMode = {},
+            onDistanceRepeat = {},
+            onCaloriesRepeat = {},
+            onAltitudeRepeat = {},
+            onRefresh = {},
+        )
     }
 }
 

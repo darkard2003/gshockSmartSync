@@ -31,13 +31,28 @@ import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.BusyLockContainer
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
 import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
+import org.avmedia.gshockapi.model.Alarm
 
 @Composable
 fun AlarmList(alarmViewModel: AlarmViewModel = hiltViewModel()) {
     val alarms by alarmViewModel.alarms.collectAsState()
+    AlarmListContent(
+        alarms = alarms,
+        onToggleAlarm = alarmViewModel::toggleAlarm,
+        onTimeChanged = alarmViewModel::onTimeChanged,
+    )
+}
 
+@Composable
+internal fun AlarmListContent(
+    alarms: List<Alarm>,
+    onToggleAlarm: (Int, Boolean) -> Unit,
+    onTimeChanged: (Int, Int, Int) -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -49,12 +64,8 @@ fun AlarmList(alarmViewModel: AlarmViewModel = hiltViewModel()) {
                     minutes = alarm.minute,
                     isAlarmEnabled = alarm.enabled,
                     name = alarm.name,
-                    onToggleAlarm = { isEnabled ->
-                        alarmViewModel.toggleAlarm(index, isEnabled)
-                    },
-                    onTimeChanged = { hours, minutes ->
-                        alarmViewModel.onTimeChanged(index, hours, minutes)
-                    }
+                    onToggleAlarm = { isEnabled -> onToggleAlarm(index, isEnabled) },
+                    onTimeChanged = { hours, minutes -> onTimeChanged(index, hours, minutes) },
                 )
             }
         }
@@ -69,13 +80,41 @@ fun AlarmsScreen(alarmViewModel: AlarmViewModel = hiltViewModel()) {
     val isLoading by alarmViewModel.isLoading.collectAsState()
     val isSendingToWatch by alarmViewModel.isSendingToWatch.collectAsState()
     val isSendingToPhone by alarmViewModel.isSendingToPhone.collectAsState()
-    val isBusy = isLoading || isSendingToWatch || isSendingToPhone
+    AlarmsContent(
+        alarms = alarms,
+        isModified = isModified,
+        isLoading = isLoading,
+        isSendingToWatch = isSendingToWatch,
+        isSendingToPhone = isSendingToPhone,
+        snackbarHostState = snackbarHostState,
+        smartAlarmSlot = {
+            // The H5600 family's smart alarm, as its own card above the normal alarms.
+            if (smartAlarmShown()) SmartAlarmSection()
+        },
+        onToggleAlarm = alarmViewModel::toggleAlarm,
+        onTimeChanged = alarmViewModel::onTimeChanged,
+        onToggleHourlyChime = alarmViewModel::toggleHourlyChime,
+        onSendToPhone = alarmViewModel::sendAlarmsToPhone,
+        onSendToWatch = alarmViewModel::sendAlarmsToWatch,
+    )
+}
 
-    LaunchedEffect(alarmViewModel) {
-        alarmViewModel.events.collect { message ->
-            snackbarHostState.showSnackbar(message)
-        }
-    }
+@Composable
+internal fun AlarmsContent(
+    alarms: List<Alarm>,
+    isModified: Boolean,
+    isLoading: Boolean,
+    isSendingToWatch: Boolean,
+    isSendingToPhone: Boolean,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    smartAlarmSlot: @Composable () -> Unit = {},
+    onToggleAlarm: (Int, Boolean) -> Unit,
+    onTimeChanged: (Int, Int, Int) -> Unit,
+    onToggleHourlyChime: (Boolean) -> Unit,
+    onSendToPhone: () -> Unit,
+    onSendToWatch: () -> Unit,
+) {
+    val isBusy = isLoading || isSendingToWatch || isSendingToPhone
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -103,13 +142,16 @@ fun AlarmsScreen(alarmViewModel: AlarmViewModel = hiltViewModel()) {
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // The H5600 family's smart alarm, as its own card above the normal alarms.
-                    if (smartAlarmShown()) SmartAlarmSection()
-                    AlarmList(alarmViewModel = alarmViewModel)
+                    smartAlarmSlot()
+                    AlarmListContent(
+                        alarms = alarms,
+                        onToggleAlarm = onToggleAlarm,
+                        onTimeChanged = onTimeChanged,
+                    )
                     AlarmChimeSwitch(
                         isChecked = alarms.getOrNull(0)?.hasHourlyChime ?: false,
                         enabled = alarms.isNotEmpty() && !isBusy,
-                        onUpdate = { isChecked -> alarmViewModel.toggleHourlyChime(isChecked) },
+                        onUpdate = onToggleHourlyChime,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
@@ -119,7 +161,7 @@ fun AlarmsScreen(alarmViewModel: AlarmViewModel = hiltViewModel()) {
                 buttons = listOf(
                     ButtonData(
                         text = stringResource(id = R.string.send_alarms_to_phone),
-                        onClick = { alarmViewModel.sendAlarmsToPhone() },
+                        onClick = onSendToPhone,
                         enabled = !isLoading && alarms.isNotEmpty() && !isSendingToWatch,
                         style = AppButtonStyle.Tonal,
                         icon = Icons.Rounded.PhoneAndroid,
@@ -127,7 +169,7 @@ fun AlarmsScreen(alarmViewModel: AlarmViewModel = hiltViewModel()) {
                     ),
                     ButtonData(
                         text = stringResource(id = R.string.send_alarms_to_watch),
-                        onClick = { alarmViewModel.sendAlarmsToWatch() },
+                        onClick = onSendToWatch,
                         enabled = isModified && !isLoading && !isSendingToPhone,
                         style = AppButtonStyle.Primary,
                         icon = Icons.Rounded.Watch,
@@ -139,5 +181,30 @@ fun AlarmsScreen(alarmViewModel: AlarmViewModel = hiltViewModel()) {
 
             SnackbarHost(hostState = snackbarHostState)
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun AlarmsScreenPreview() {
+    PreviewContainer {
+        AlarmsContent(
+            alarms = listOf(
+                Alarm(7, 45, enabled = true, hasHourlyChime = true, name = "Morning"),
+                Alarm(3, 10, enabled = false, hasHourlyChime = false, name = null),
+                Alarm(12, 0, enabled = false, hasHourlyChime = false, name = null),
+                Alarm(18, 30, enabled = true, hasHourlyChime = false, name = "Gym"),
+                Alarm(22, 0, enabled = false, hasHourlyChime = false, name = null),
+            ),
+            isModified = true,
+            isLoading = false,
+            isSendingToWatch = false,
+            isSendingToPhone = false,
+            onToggleAlarm = { _, _ -> },
+            onTimeChanged = { _, _, _ -> },
+            onToggleHourlyChime = {},
+            onSendToPhone = {},
+            onSendToWatch = {},
+        )
     }
 }

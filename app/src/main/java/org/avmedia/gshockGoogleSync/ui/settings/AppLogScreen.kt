@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockGoogleSync.ui.health.HealthLogShare
 import org.avmedia.gshockGoogleSync.log.AppLog
 import org.avmedia.gshockGoogleSync.log.LogLine
@@ -119,5 +121,25 @@ private fun LogRow(l: LogLine) {
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
         AppText(text = listOfNotNull(l.time.takeIf { it.isNotEmpty() }, l.source?.label).joinToString("  "), fontSize = 11.sp)
         AppText(text = l.text, fontSize = 14.sp)
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun AppLogScreenPreview() {
+    PreviewContainer {
+        AppLogContent(
+            lines = listOf(
+                LogLine("02:41:12", LogSource.Watch, "Connected to CASIO GA-B2100"),
+                LogLine("02:41:13", LogSource.App, "Settings read from watch"),
+                LogLine("02:41:14", LogSource.Watch, "Battery level: 100%"),
+                LogLine("02:41:15", LogSource.Health, "Health sync skipped (not supported)"),
+            ),
+            filter = null,
+            onFilter = {},
+            onShare = {},
+            onClear = {},
+            onBack = {},
+        )
     }
 }

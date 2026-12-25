@@ -26,6 +26,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.TidePointText
 import org.avmedia.gshockapi.io.TideRecords
 import org.avmedia.gshockapi.io.TideSettingCodec
@@ -245,4 +247,29 @@ private fun SendDialog(station: TideStation, onDismiss: () -> Unit, onForm: (Tid
             }
         },
     )
+}
+
+@ThemePreviews
+@Composable
+private fun TideScreenPreview() {
+    SubScreenPreviewWrapper {
+        TideContent(
+            ui = TideUi(
+                setting = TideSettingCodec.Setting(4, 100, 1, false),
+                points = listOf(
+                    TideUserPointCodec.Point(4, 20, 51.23, 2.93, 1f, false),
+                    TideUserPointCodec.FACTORY,
+                    TideUserPointCodec.Point(11, 5, 50.1, -5.5, 0f, true),
+                ),
+                names = listOf("Oostende pier", "", "Home beach"),
+                message = "Oostende sent to the watch.",
+            ),
+            onBack = {},
+            onRefresh = {},
+            onSelect = {},
+            onFeet = {},
+            onSavePoint = { _, _, _ -> },
+            onSendPort = { _, _ -> },
+        )
+    }
 }

@@ -19,6 +19,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.StepGoalCodec
 import org.avmedia.gshockapi.io.LengthUnit
 import org.avmedia.gshockapi.io.PhysicalSettingsCodec
@@ -59,6 +61,21 @@ fun WatchHealthSettingsContent(
     ui: WatchHealthUi,
     onBack: () -> Unit,
     viewModel: WatchHealthSettingsViewModel,
+) = WatchHealthSettingsContent(
+    ui = ui,
+    onBack = onBack,
+    onStepReminder = viewModel::setStepReminder,
+    onRefresh = viewModel::refresh,
+    editDialogsSlot = { editing, close -> EditDialogs(ui, editing, close, viewModel) },
+)
+
+@Composable
+internal fun WatchHealthSettingsContent(
+    ui: WatchHealthUi,
+    onBack: () -> Unit,
+    onStepReminder: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
+    editDialogsSlot: @Composable (Editing?, () -> Unit) -> Unit = { _, _ -> },
 ) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     val can = !ui.working
@@ -80,7 +97,7 @@ fun WatchHealthSettingsContent(
             val basic = ui.basic
             ValueRow("Night window starts", basic?.let { hhmm(it.nightStart) } ?: "-", can && basic != null) { editing = Editing.NightStart }
             ValueRow("Night window ends", basic?.let { hhmm(it.nightEnd) } ?: "-", can && basic != null) { editing = Editing.NightEnd }
-            SwitchRow("Step reminder", basic?.stepReminder ?: false, can && basic != null) { viewModel.setStepReminder(it) }
+            SwitchRow("Step reminder", basic?.stepReminder ?: false, can && basic != null, onChange = onStepReminder)
             ValueRow(
                 title = "Length unit",
                 value = basic?.unit?.label ?: "-",
@@ -92,11 +109,31 @@ fun WatchHealthSettingsContent(
         }
         ButtonsRow(
             buttons = listOf(
-                ButtonData("Read again", viewModel::refresh, enabled = can),
+                ButtonData("Read again", onRefresh, enabled = can),
             ),
         )
     }
-    EditDialogs(ui, editing, { editing = null }, viewModel)
+    editDialogsSlot(editing) { editing = null }
+}
+
+@ThemePreviews
+@Composable
+private fun WatchHealthSettingsScreenPreview() {
+    SubScreenPreviewWrapper {
+        WatchHealthSettingsContent(
+            ui = WatchHealthUi(
+                heartRate = org.avmedia.gshockapi.io.HeartRateSettingCodec.Setting(2, 2, 120, 130),
+                sleep = PhysicalSettingsCodec.Sleep(23 to 15, 6 to 45),
+                body = PhysicalSettingsCodec.Body(3, 190, 58, 45, maxHrByUser = true, restingHrByUser = false, vo2maxByUser = false),
+                basic = org.avmedia.gshockapi.io.BasicHealthFieldsCodec.Fields(LengthUnit.KM, true, 22 to 30, 6 to 15),
+                stepGoal = 8000,
+                profile = org.avmedia.gshockapi.io.ProfileCodec.Profile(170, 70, 1990, 1, 1, true, imperialLength = false),
+            ),
+            onBack = {},
+            onStepReminder = {},
+            onRefresh = {},
+        )
+    }
 }
 
 @Composable

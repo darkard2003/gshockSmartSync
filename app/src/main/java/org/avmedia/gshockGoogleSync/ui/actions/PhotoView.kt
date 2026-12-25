@@ -37,6 +37,27 @@ fun PhotoView(actionsViewModel: ActionsViewModel = hiltViewModel()) {
     }
     var cameraOrientation by remember { mutableStateOf(actionsViewModel.cameraOrientation()) }
 
+    PhotoViewContent(
+        isEnabled = isEnabled,
+        cameraOrientation = cameraOrientation,
+        onEnabledChange = { newValue ->
+            isEnabled = newValue
+            actionsViewModel.setEnabled(ActionContainer.PhotoAction::class.java, newValue)
+        },
+        onOrientationChange = { orientation ->
+            cameraOrientation = orientation
+            actionsViewModel.setCameraOrientation(orientation)
+        },
+    )
+}
+
+@Composable
+internal fun PhotoViewContent(
+    isEnabled: Boolean,
+    cameraOrientation: ActionContainer.CameraOrientation,
+    onEnabledChange: (Boolean) -> Unit,
+    onOrientationChange: (ActionContainer.CameraOrientation) -> Unit,
+) {
     val badgeColor = if (isEnabled) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -86,10 +107,7 @@ fun PhotoView(actionsViewModel: ActionsViewModel = hiltViewModel()) {
 
                 AppSwitch(
                     checked = isEnabled,
-                    onCheckedChange = { newValue ->
-                        isEnabled = newValue
-                        actionsViewModel.setEnabled(ActionContainer.PhotoAction::class.java, newValue)
-                    },
+                    onCheckedChange = onEnabledChange,
                 )
             }
 
@@ -105,8 +123,7 @@ fun PhotoView(actionsViewModel: ActionsViewModel = hiltViewModel()) {
                     } else {
                         ActionContainer.CameraOrientation.BACK
                     }
-                    cameraOrientation = orientation
-                    actionsViewModel.setCameraOrientation(orientation)
+                    onOrientationChange(orientation)
                 },
                 enabled = isEnabled,
             )

@@ -49,7 +49,16 @@ fun StepCounterView(
     healthViewModel: HealthViewModel = hiltViewModel()
 ) {
     val state by healthViewModel.state.collectAsState()
+    val dw = WatchInfo.protocol is org.avmedia.gshockapi.protocols.H5600Protocol
+    StepCounterContent(state = state, isDwH5600 = dw, modifier = modifier)
+}
 
+@Composable
+internal fun StepCounterContent(
+    state: HealthState,
+    isDwH5600: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     AppCard(
         modifier = modifier.fillMaxWidth()
     ) {
@@ -71,7 +80,7 @@ fun StepCounterView(
             SectionLabel(text = stringResource(id = R.string.today))
             Spacer(modifier = Modifier.height(8.dp))
 
-            val dw = WatchInfo.protocol is org.avmedia.gshockapi.protocols.H5600Protocol
+            val dw = isDwH5600
             val currentSteps = state.stepCounterData.currentDaySteps ?: 0
             val gauge: @Composable () -> Unit = {
                 StepsProgressRing(

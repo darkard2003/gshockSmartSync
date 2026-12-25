@@ -31,6 +31,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.HorizontalSeparator
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
+import org.avmedia.smartsync.plugin.api.PluginAccess
+import org.avmedia.smartsync.plugin.api.PluginApi
+import org.avmedia.smartsync.plugin.api.PluginHost
+import org.avmedia.smartsync.plugin.api.WatchEvent
 import org.avmedia.smartsync.plugin.api.WatchPlugin
 
 /** One row of the Plugins screen. */
@@ -205,4 +211,45 @@ internal fun FirstOnDialog(plugin: WatchPlugin, onTurnOn: () -> Unit, onCancel: 
         confirmButton = { TextButton(onClick = onTurnOn) { Text("Turn on") } },
         dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
     )
+}
+
+private fun previewPlugin(id: String, name: String, summary: String): WatchPlugin =
+    object : WatchPlugin {
+        override val id: String = id
+        override val name: String = name
+        override val apiVersion: String = PluginApi.VERSION
+        override val version: String = "0.1.0"
+        override val summary: String = summary
+        override val access: PluginAccess = PluginAccess()
+        override suspend fun activate(host: PluginHost) {}
+        override suspend fun deactivate() {}
+        override suspend fun onEvent(event: WatchEvent) {}
+    }
+
+@ThemePreviews
+@Composable
+private fun PluginsScreenPreview() {
+    val rows = listOf(
+        PluginRow("home_assistant", previewPlugin("home_assistant", "Home Assistant", "Each watch as a Home Assistant device."), "Connected", on = true),
+        PluginRow("trmnl", previewPlugin("trmnl", "TRMNL", "Send watch events to your e-ink display."), "Off", on = false),
+    )
+    PreviewContainer {
+        PluginsContent(rows = rows)
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun PluginDetailsPreview() {
+    val plugin = previewPlugin("home_assistant", "Home Assistant", "Each watch as a Home Assistant device.")
+    PreviewContainer {
+        PluginDetailsPage(
+            row = PluginRow("home_assistant", plugin, "Connected", on = true),
+            worksWith = listOf("GA-B2100 (actions, reminders)", "DW-H5600 (all features)"),
+            onSwitch = {},
+            onOpenScreen = {},
+            onDeleteData = {},
+            onBack = {},
+        )
+    }
 }

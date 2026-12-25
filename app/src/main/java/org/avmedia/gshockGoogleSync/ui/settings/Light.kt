@@ -29,10 +29,17 @@ fun Light(
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by settingsViewModel.state.collectAsState()
-    val watchFeatureManager = LocalWatchFeatureManager.current
-
     val lightSetting =
         state.settingsMap[SettingsViewModel.Light::class.java] as? SettingsViewModel.Light ?: return
+    LightContent(lightSetting = lightSetting, onUpdate = onUpdate)
+}
+
+@Composable
+internal fun LightContent(
+    lightSetting: SettingsViewModel.Light,
+    onUpdate: (SettingsViewModel.Light) -> Unit,
+) {
+    val watchFeatureManager = LocalWatchFeatureManager.current
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {

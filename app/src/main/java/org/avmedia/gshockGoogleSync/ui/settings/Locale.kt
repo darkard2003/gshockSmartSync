@@ -25,12 +25,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.SegmentedOptionRow
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockGoogleSync.ui.common.WatchFeature
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -42,6 +43,15 @@ fun Locale(
     val state by settingsViewModel.state.collectAsState()
     val localeSetting =
         state.settingsMap[SettingsViewModel.Locale::class.java] as? SettingsViewModel.Locale ?: return
+    LocaleContent(localeSetting = localeSetting, onUpdate = onUpdate)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LocaleContent(
+    localeSetting: SettingsViewModel.Locale,
+    onUpdate: (SettingsViewModel.Locale) -> Unit,
+) {
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -198,8 +208,13 @@ fun LanguageDropdownMenu(
     }
 }
 
-@Preview(showBackground = true)
+@ThemePreviews
 @Composable
 fun PreviewLocale() {
-    Locale(onUpdate = {})
+    PreviewContainer {
+        LocaleContent(
+            localeSetting = SettingsViewModel.Locale(),
+            onUpdate = {},
+        )
+    }
 }

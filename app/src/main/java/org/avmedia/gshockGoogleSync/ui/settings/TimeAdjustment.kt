@@ -18,13 +18,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.InfoButton
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockGoogleSync.ui.common.ValueChip
 import org.avmedia.gshockGoogleSync.ui.common.ValueSelectionDialog
 import org.avmedia.gshockGoogleSync.ui.common.WatchFeature
@@ -35,20 +36,42 @@ fun TimeAdjustment(
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by settingsViewModel.state.collectAsState()
-    val watchFeatureManager = LocalWatchFeatureManager.current
     val timeAdjustmentSetting =
         state.settingsMap[SettingsViewModel.TimeAdjustment::class.java] as? SettingsViewModel.TimeAdjustment
             ?: return
+
+    TimeAdjustmentContent(
+        timeAdjustment = timeAdjustmentSetting.timeAdjustment,
+        adjustmentTimeMinutes = timeAdjustmentSetting.adjustmentTimeMinutes,
+        fineAdjustment = timeAdjustmentSetting.fineAdjustment,
+        notifyMe = timeAdjustmentSetting.timeAdjustmentNotifications,
+        onTimeAdjustmentChange = { onUpdate(timeAdjustmentSetting.copy(timeAdjustment = it)) },
+        onAdjustmentMinutesChange = { onUpdate(timeAdjustmentSetting.copy(adjustmentTimeMinutes = it)) },
+        onFineAdjustmentChange = { onUpdate(timeAdjustmentSetting.copy(fineAdjustment = it)) },
+        onNotifyMeChange = { onUpdate(timeAdjustmentSetting.copy(timeAdjustmentNotifications = it)) },
+    )
+}
+
+@Composable
+internal fun TimeAdjustmentContent(
+    timeAdjustment: Boolean,
+    adjustmentTimeMinutes: Int,
+    fineAdjustment: Int,
+    notifyMe: Boolean,
+    onTimeAdjustmentChange: (Boolean) -> Unit,
+    onAdjustmentMinutesChange: (Int) -> Unit,
+    onFineAdjustmentChange: (Int) -> Unit,
+    onNotifyMeChange: (Boolean) -> Unit,
+) {
+    val watchFeatureManager = LocalWatchFeatureManager.current
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
             WatchFeature(id = "time_adjustment.always_connected") {
                 FineAdjustmentRow(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    value = timeAdjustmentSetting.fineAdjustment,
-                    onValueChange = { newValue ->
-                        onUpdate(timeAdjustmentSetting.copy(fineAdjustment = newValue))
-                    }
+                    value = fineAdjustment,
+                    onValueChange = onFineAdjustmentChange,
                 )
             }
 
@@ -74,10 +97,8 @@ fun TimeAdjustment(
                         InfoButton(infoText = stringResource(id = R.string.time_adjustment_info))
                     }
                     AppSwitch(
-                        checked = timeAdjustmentSetting.timeAdjustment,
-                        onCheckedChange = { newValue ->
-                            onUpdate(timeAdjustmentSetting.copy(timeAdjustment = newValue))
-                        },
+                        checked = timeAdjustment,
+                        onCheckedChange = onTimeAdjustmentChange,
                     )
                 }
 
@@ -111,21 +132,17 @@ fun TimeAdjustment(
                         var showDialog by remember { mutableStateOf(false) }
 
                         ValueChip(
-                            text = "${timeAdjustmentSetting.adjustmentTimeMinutes} m",
+                            text = "$adjustmentTimeMinutes m",
                             onClick = { showDialog = true },
                         )
                         if (showDialog) {
                             ValueSelectionDialog(
-                                initialValue = timeAdjustmentSetting.adjustmentTimeMinutes,
+                                initialValue = adjustmentTimeMinutes,
                                 range = 0..59,
                                 onDismiss = { showDialog = false },
                                 onConfirm = { newValue ->
                                     showDialog = false
-                                    onUpdate(
-                                        timeAdjustmentSetting.copy(
-                                            adjustmentTimeMinutes = newValue
-                                        )
-                                    )
+                                    onAdjustmentMinutesChange(newValue)
                                 },
                                 title = stringResource(R.string.when_to_run),
                                 label = stringResource(R.string.minutes_between_0_and_59),
@@ -142,10 +159,8 @@ fun TimeAdjustment(
 
                 FineAdjustmentRow(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    value = timeAdjustmentSetting.fineAdjustment,
-                    onValueChange = { newValue ->
-                        onUpdate(timeAdjustmentSetting.copy(fineAdjustment = newValue))
-                    }
+                    value = fineAdjustment,
+                    onValueChange = onFineAdjustmentChange,
                 )
 
                 HorizontalDivider(
@@ -167,10 +182,8 @@ fun TimeAdjustment(
                         modifier = Modifier.weight(1f),
                     )
                     AppSwitch(
-                        checked = timeAdjustmentSetting.timeAdjustmentNotifications,
-                        onCheckedChange = { newValue ->
-                            onUpdate(timeAdjustmentSetting.copy(timeAdjustmentNotifications = newValue))
-                        },
+                        checked = notifyMe,
+                        onCheckedChange = onNotifyMeChange,
                     )
                 }
             }
@@ -178,8 +191,19 @@ fun TimeAdjustment(
     }
 }
 
-@Preview(showBackground = true)
+@ThemePreviews
 @Composable
 fun PreviewTimeAdjustment() {
-    TimeAdjustment(onUpdate = {})
+    PreviewContainer {
+        TimeAdjustmentContent(
+            timeAdjustment = true,
+            adjustmentTimeMinutes = 30,
+            fineAdjustment = 0,
+            notifyMe = true,
+            onTimeAdjustmentChange = {},
+            onAdjustmentMinutesChange = {},
+            onFineAdjustmentChange = {},
+            onNotifyMeChange = {},
+        )
+    }
 }

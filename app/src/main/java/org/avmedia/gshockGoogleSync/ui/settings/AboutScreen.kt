@@ -32,6 +32,8 @@ import org.avmedia.gshockGoogleSync.BuildConfig
 import org.avmedia.gshockGoogleSync.plugins.PluginsViewModel
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockGoogleSync.ui.watchhealth.ValueRow
 import org.avmedia.gshockapi.io.TideStations
 import org.avmedia.smartsync.plugin.api.PluginApi
@@ -150,5 +152,18 @@ internal fun AboutContent(
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun AboutScreenPreview() {
+    PreviewContainer {
+        AboutContent(
+            appVersion = "42.9.49",
+            libraryVersion = "2.0.9",
+            pluginApiVersion = "0.1.0",
+            onOpenAppLog = {},
+        )
     }
 }

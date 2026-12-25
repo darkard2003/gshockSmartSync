@@ -18,10 +18,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 
 @Composable
 private fun LongPressHandler(
@@ -62,11 +65,14 @@ fun CoverScreen(
     onUnlock: () -> Unit,
     isConnected: Boolean = true
 ) {
-    val toneGen = remember { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100) }
+    val isPreview = LocalInspectionMode.current
+    val toneGen = remember(isPreview) {
+        if (isPreview) null else ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
+    }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(toneGen) {
         onDispose {
-            toneGen.release()
+            toneGen?.release()
         }
     }
 
@@ -83,7 +89,7 @@ fun CoverScreen(
             LongPressHandler(
                 onPressed = { },
                 onLongPress = {
-                    toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 100)
+                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 100)
                     onUnlock()
                 }
             ) {
@@ -105,5 +111,16 @@ fun CoverScreen(
                 }
             }
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun CoverScreenPreview() {
+    PreviewContainer {
+        CoverScreen(
+            onUnlock = {},
+            isConnected = true,
+        )
     }
 }

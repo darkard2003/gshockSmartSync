@@ -199,10 +199,12 @@ fun TimeZoneTextView(
 @Preview(showBackground = true)
 @Composable
 fun PreviewLocalTimeCard() {
-    LocalTimeView(
-        timeOffset = 0L,
-        timeZoneOption = TimeSettingsStorage.TimeZoneOption.SYSTEM,
-        onSetTimeZoneOption = {},
-        onSendTimeToWatch = {},
-    )
+    org.avmedia.gshockGoogleSync.ui.common.PreviewContainer {
+        LocalTimeView(
+            timeOffset = 0L,
+            timeZoneOption = TimeSettingsStorage.TimeZoneOption.SYSTEM,
+            onSetTimeZoneOption = {},
+            onSendTimeToWatch = {},
+        )
+    }
 }

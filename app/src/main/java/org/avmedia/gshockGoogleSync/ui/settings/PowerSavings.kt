@@ -26,15 +26,24 @@ fun PowerSavings(
         powerSavingMode = powerSavingModeSetting.powerSavingMode
     }
 
-    val title = stringResource(id = R.string.power_saving_mode)
-
-    BasicSettings(
-        title = title,
-        isSwitchOn = powerSavingMode,
-        featureId = "settings.power_saving",
-        onSwitchToggle = { newValue ->
+    PowerSavingsContent(
+        powerSavingMode = powerSavingMode,
+        onUpdate = { newValue ->
             powerSavingMode = newValue
             onUpdate(powerSavingModeSetting.copy(powerSavingMode = newValue))
         }
+    )
+}
+
+@Composable
+internal fun PowerSavingsContent(
+    powerSavingMode: Boolean,
+    onUpdate: (Boolean) -> Unit,
+) {
+    BasicSettings(
+        title = stringResource(id = R.string.power_saving_mode),
+        isSwitchOn = powerSavingMode,
+        featureId = "settings.power_saving",
+        onSwitchToggle = onUpdate,
     )
 }

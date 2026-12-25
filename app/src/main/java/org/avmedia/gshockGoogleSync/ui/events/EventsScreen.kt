@@ -33,9 +33,15 @@ import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.BusyLockContainer
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
 import org.avmedia.gshockGoogleSync.ui.common.SegmentedOptionRow
 import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
+import org.avmedia.gshockapi.model.Event
+import org.avmedia.gshockapi.model.EventDate
+import org.avmedia.gshockapi.model.RepeatPeriod
+import java.time.Month
 
 @Composable
 fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
@@ -45,8 +51,9 @@ fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
     val isModified by viewModel.isModified.collectAsState()
     val isSending by viewModel.isSending.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
-    val isBusy = isLoading || isSending
-    val enabledCount = events.count { it.enabled }
+    LaunchedEffect(Unit) {
+        viewModel.loadEventsUnlessModified()
+    }
 
     editingEventIndex?.let { index ->
         if (index in events.indices) {
@@ -60,6 +67,34 @@ fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
             )
         }
     }
+
+    EventsContent(
+        events = events,
+        isManualMode = isManualMode,
+        isModified = isModified,
+        isLoading = isLoading,
+        isSending = isSending,
+        onToggleManualMode = viewModel::toggleManualMode,
+        onToggleEvent = viewModel::toggleEvents,
+        onEditEvent = { index -> editingEventIndex = index },
+        onSendToWatch = viewModel::sendEventsToWatch,
+    )
+}
+
+@Composable
+internal fun EventsContent(
+    events: List<Event>,
+    isManualMode: Boolean,
+    isModified: Boolean,
+    isLoading: Boolean,
+    isSending: Boolean,
+    onToggleManualMode: (Boolean) -> Unit,
+    onToggleEvent: (Int, Boolean) -> Unit,
+    onEditEvent: (Int) -> Unit,
+    onSendToWatch: () -> Unit,
+) {
+    val isBusy = isLoading || isSending
+    val enabledCount = events.count { it.enabled }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -100,9 +135,7 @@ fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
                     SegmentedOptionRow(
                         options = listOf("Calendar", stringResource(id = R.string.manual)),
                         selectedIndex = if (isManualMode) 1 else 0,
-                        onOptionSelected = { index ->
-                            viewModel.toggleManualMode(index == 1)
-                        },
+                        onOptionSelected = { index -> onToggleManualMode(index == 1) },
                         enabled = !isBusy,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
@@ -129,9 +162,10 @@ fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
                                 .verticalScroll(rememberScrollState())
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         ) {
-                            EventList(
-                                eventViewModel = viewModel,
-                                onEdit = if (isManualMode) { index -> editingEventIndex = index } else null,
+                            EventListContent(
+                                events = events,
+                                onToggleEvent = onToggleEvent,
+                                onEdit = if (isManualMode) onEditEvent else null,
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                         }
@@ -143,7 +177,7 @@ fun EventsScreen(viewModel: EventViewModel = hiltViewModel()) {
                 buttons = listOf(
                     ButtonData(
                         text = stringResource(id = R.string.send_events_to_watch),
-                        onClick = viewModel::sendEventsToWatch,
+                        onClick = onSendToWatch,
                         enabled = !isLoading && !isSending && (!isManualMode || isModified),
                         style = AppButtonStyle.Primary,
                         icon = Icons.Rounded.EventAvailable,
@@ -167,6 +201,19 @@ fun EventList(
         eventViewModel.loadEventsUnlessModified()
     }
 
+    EventListContent(
+        events = events,
+        onToggleEvent = eventViewModel::toggleEvents,
+        onEdit = onEdit,
+    )
+}
+
+@Composable
+internal fun EventListContent(
+    events: List<Event>,
+    onToggleEvent: (Int, Boolean) -> Unit,
+    onEdit: ((Int) -> Unit)? = null,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -178,11 +225,75 @@ fun EventList(
                 period = event.getPeriodFormatted(),
                 frequency = event.getFrequencyFormatted(),
                 enabled = event.enabled,
-                onEnabledChange = { newValue -> eventViewModel.toggleEvents(index, newValue) },
+                onEnabledChange = { newValue -> onToggleEvent(index, newValue) },
                 enabledCount = enabledCount,
                 maxEnabled = EventsModel.MAX_REMINDERS,
                 onEdit = onEdit?.let { { it(index) } },
             )
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun EventsScreenPreview() {
+    PreviewContainer {
+        EventsContent(
+            events = listOf(
+                Event(
+                    "Dentist appointment",
+                    EventDate(2026, Month.DECEMBER, 28),
+                    null,
+                    repeatPeriod = RepeatPeriod.NEVER,
+                    daysOfWeek = null,
+                    enabled = true,
+                    incompatible = false,
+                ),
+                Event(
+                    "Birthday",
+                    EventDate(2027, Month.JANUARY, 6),
+                    null,
+                    repeatPeriod = RepeatPeriod.YEARLY,
+                    daysOfWeek = null,
+                    enabled = true,
+                    incompatible = false,
+                ),
+                Event(
+                    "Rent due",
+                    EventDate(2027, Month.JANUARY, 1),
+                    null,
+                    repeatPeriod = RepeatPeriod.MONTHLY,
+                    daysOfWeek = null,
+                    enabled = true,
+                    incompatible = false,
+                ),
+                Event(
+                    "",
+                    EventDate(2026, Month.DECEMBER, 26),
+                    null,
+                    repeatPeriod = RepeatPeriod.NEVER,
+                    daysOfWeek = null,
+                    enabled = false,
+                    incompatible = false,
+                ),
+                Event(
+                    "",
+                    EventDate(2026, Month.DECEMBER, 26),
+                    null,
+                    repeatPeriod = RepeatPeriod.NEVER,
+                    daysOfWeek = null,
+                    enabled = false,
+                    incompatible = false,
+                ),
+            ),
+            isManualMode = false,
+            isModified = false,
+            isLoading = false,
+            isSending = false,
+            onToggleManualMode = {},
+            onToggleEvent = { _, _ -> },
+            onEditEvent = {},
+            onSendToWatch = {},
+        )
     }
 }

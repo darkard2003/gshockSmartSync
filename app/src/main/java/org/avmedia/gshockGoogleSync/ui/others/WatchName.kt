@@ -18,9 +18,11 @@ fun WatchName(
 @Preview(showBackground = true)
 @Composable
 fun PreviewWatchName() {
-    WatchName(
-        modifier = Modifier
-            .padding(start = 0.dp),
-        "GW-5600"
-    )
+    org.avmedia.gshockGoogleSync.ui.common.PreviewContainer {
+        WatchName(
+            modifier = Modifier
+                .padding(start = 0.dp),
+            "GW-5600"
+        )
+    }
 }

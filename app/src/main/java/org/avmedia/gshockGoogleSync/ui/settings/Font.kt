@@ -25,6 +25,14 @@ fun Font(
     val state by settingsViewModel.state.collectAsState()
     val fontSetting =
         state.settingsMap[SettingsViewModel.Font::class.java] as? SettingsViewModel.Font ?: return
+    FontContent(fontSetting = fontSetting, onUpdate = onUpdate)
+}
+
+@Composable
+internal fun FontContent(
+    fontSetting: SettingsViewModel.Font,
+    onUpdate: (SettingsViewModel.Font) -> Unit,
+) {
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(

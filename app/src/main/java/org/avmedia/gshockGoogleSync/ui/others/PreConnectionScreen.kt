@@ -65,8 +65,10 @@ import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
 import org.avmedia.gshockGoogleSync.ui.common.BusyLockContainer
 import org.avmedia.gshockGoogleSync.ui.common.InfoButton
+import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
 import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.ICDPDelegate
 import timber.log.Timber
 
@@ -212,6 +214,53 @@ fun PreConnectionScreen(
         }
     }
 
+    PreConnectionContent(
+        watchName = watchName,
+        pairedDevices = pairedDevices,
+        isConnecting = isConnecting,
+        isPairing = isPairing,
+        onDisassociate = { device ->
+            ptrConnectionViewModel.disassociate(context, device.address)
+        },
+        onAllowConnection = { device, allow ->
+            ptrConnectionViewModel.toggleAllowConnection(device.address, allow)
+        },
+        onAddWatch = {
+            watchSwitch?.startPairing()
+            ptrConnectionViewModel.associateWithUi(
+                context,
+                object : ICDPDelegate {
+                    override fun onChooserReady(chooserLauncher: IntentSender) {
+                        launcher.launch(IntentSenderRequest.Builder(chooserLauncher).build())
+                    }
+
+                    override fun onError(error: String) {
+                        Timber.i(error)
+                        WatchList.pairingEnded()
+                    }
+                }
+            )
+        },
+        bannerSlot = {
+            // Phone notifications cannot arrive while Android's notification access is off.
+            org.avmedia.gshockGoogleSync.ui.settings.NotificationAccessBanner(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            )
+        },
+    )
+}
+
+@Composable
+internal fun PreConnectionContent(
+    watchName: String,
+    pairedDevices: List<PreConnectionViewModel.DeviceItem>,
+    isConnecting: Boolean,
+    isPairing: Boolean,
+    onDisassociate: (PreConnectionViewModel.DeviceItem) -> Unit,
+    onAllowConnection: (PreConnectionViewModel.DeviceItem, Boolean) -> Unit,
+    onAddWatch: () -> Unit,
+    bannerSlot: @Composable () -> Unit = {},
+) {
     val transition = rememberInfiniteTransition("pair_pulse")
     val pulseAlpha by transition.animateFloat(
         initialValue = 1f,
@@ -249,10 +298,7 @@ fun PreConnectionScreen(
             )
             SyncProgressBar(visible = isBusy)
 
-            // Phone notifications cannot arrive while Android's notification access is off.
-            org.avmedia.gshockGoogleSync.ui.settings.NotificationAccessBanner(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-            )
+            bannerSlot()
 
             WatchShowcase(
                 imageResId = watchImageResId(watchName),
@@ -273,12 +319,8 @@ fun PreConnectionScreen(
                     BusyLockContainer(locked = isBusy) {
                         PairedDeviceList(
                             devices = pairedDevices,
-                            onDisassociate = { device ->
-                                ptrConnectionViewModel.disassociate(context, device.address)
-                            },
-                            onAllowConnection = { device, allow ->
-                                ptrConnectionViewModel.toggleAllowConnection(device.address, allow)
-                            },
+                            onDisassociate = onDisassociate,
+                            onAllowConnection = onAllowConnection,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 220.dp),
@@ -288,22 +330,7 @@ fun PreConnectionScreen(
 
                 AppButton(
                     text = stringResource(R.string.add_watch),
-                    onClick = {
-                        watchSwitch?.startPairing()
-                        ptrConnectionViewModel.associateWithUi(
-                            context,
-                            object : ICDPDelegate {
-                                override fun onChooserReady(chooserLauncher: IntentSender) {
-                                    launcher.launch(IntentSenderRequest.Builder(chooserLauncher).build())
-                                }
-
-                                override fun onError(error: String) {
-                                    Timber.i(error)
-                                    WatchList.pairingEnded()
-                                }
-                            }
-                        )
-                    },
+                    onClick = onAddWatch,
                     enabled = !isConnecting,
                     isLoading = isPairing,
                     style = AppButtonStyle.Primary,
@@ -314,6 +341,28 @@ fun PreConnectionScreen(
                 )
             }
         }
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun PreConnectionScreenPreview() {
+    PreviewContainer {
+        PreConnectionContent(
+            watchName = "CASIO GA-B2100",
+            pairedDevices = listOf(
+                PreConnectionViewModel.DeviceItem(
+                    name = "GA-B2100",
+                    address = "AA:BB:CC:DD:EE:01",
+                    isLastUsed = true,
+                ),
+            ),
+            isConnecting = false,
+            isPairing = false,
+            onDisassociate = {},
+            onAllowConnection = { _, _ -> },
+            onAddWatch = {},
+        )
     }
 }
 

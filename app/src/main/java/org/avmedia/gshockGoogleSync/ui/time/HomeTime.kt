@@ -35,5 +35,7 @@ fun HomeTime(
 @Preview(showBackground = true)
 @Composable
 fun PreviewHomeTime() {
-    HomeTime(homeTime = "CALCUTTA")
+    org.avmedia.gshockGoogleSync.ui.common.PreviewContainer {
+        HomeTime(homeTime = "CALCUTTA")
+    }
 }

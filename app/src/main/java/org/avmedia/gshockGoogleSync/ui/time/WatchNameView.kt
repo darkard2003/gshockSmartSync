@@ -296,15 +296,17 @@ fun VoiceCommandTrigger(
 @Preview(showBackground = true)
 @Composable
 fun PreviewWatchName() {
-    WatchNameView(
-        watchName = "CASIO GA-B2100",
-        homeTime = "CALCUTTA",
-        batteryLevel = 80,
-        temperature = 31,
-        isVoiceCommandSupported = true,
-        isVoiceVerbose = true,
-        isListening = false,
-        onSetVoiceVerbose = {},
-        onStartVoiceCommand = {},
-    )
+    org.avmedia.gshockGoogleSync.ui.common.PreviewContainer {
+        WatchNameView(
+            watchName = "CASIO GA-B2100",
+            homeTime = "CALCUTTA",
+            batteryLevel = 80,
+            temperature = 31,
+            isVoiceCommandSupported = true,
+            isVoiceVerbose = true,
+            isListening = false,
+            onSetVoiceVerbose = {},
+            onStartVoiceCommand = {},
+        )
+    }
 }

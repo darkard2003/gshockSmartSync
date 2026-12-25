@@ -19,6 +19,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
+import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.WatchFaceCodec
 
 /** Pick the watch face and, on the custom face, what the top-right place shows. */
@@ -96,6 +98,20 @@ fun WatchFaceContent(
             selected = WatchFaceCodec.OFFERED_ITEMS.indexOf(face.items[WatchFaceCodec.TOP_RIGHT_SLOT - 1]),
             onPick = { topRightPicker = false; onTopRight(WatchFaceCodec.OFFERED_ITEMS[it]) },
             onDismiss = { topRightPicker = false },
+        )
+    }
+}
+
+@ThemePreviews
+@Composable
+private fun WatchFaceScreenPreview() {
+    SubScreenPreviewWrapper {
+        WatchFaceContent(
+            ui = WatchFaceUi(face = WatchFaceCodec.Face(2, listOf(0, 10, 12, 19))),
+            onBack = {},
+            onRefresh = {},
+            onFace = {},
+            onTopRight = {},
         )
     }
 }
