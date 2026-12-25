@@ -3,9 +3,12 @@ package org.avmedia.gshockGoogleSync.plugins
 import AppSwitch
 import AppText
 import AppTextLarge
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -83,8 +86,15 @@ internal fun PluginsContent(
     onBack: () -> Unit = {},
 ) {
     AppSubScreen(title = "Plugins", onBack = onBack) {
-        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-            if (rows.isEmpty()) AppText(text = "No plugins in this app.", modifier = Modifier.padding(16.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (rows.isEmpty()) AppText(text = "No plugins in this app.", modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
             rows.forEach { r ->
                 PluginCard(
                     r.plugin, r.status, r.on, onSwitch = { onSwitch(r.id, it) }, onOpen = { onOpen(r.id) },
@@ -93,12 +103,18 @@ internal fun PluginsContent(
             }
             leftOver.sorted().forEach { id ->
                 AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         AppText(text = "Data of $id, a plugin no longer in this app", fontSize = 14.sp, modifier = Modifier.weight(1f))
                         TextButton(onClick = { onDeleteLeftOver(id) }) { Text("Delete") }
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -120,9 +136,21 @@ internal fun PluginDetailsPage(
     var confirm by remember { mutableStateOf(false) }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     AppSubScreen(title = row.plugin.name, onBack = onBack) {
-        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             AppCard(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PluginIconView(row.plugin.icon)
                         HorizontalSeparator(width = 8.dp)
@@ -130,9 +158,9 @@ internal fun PluginDetailsPage(
                         AppText(text = versionOf(row.plugin), fontSize = 12.sp)
                     }
                     PluginDetails.description(row.plugin).takeIf { it.isNotBlank() }?.let {
-                        AppText(text = it, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                        AppText(text = it, fontSize = 14.sp)
                     }
-                    Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         AppText(text = row.status, fontSize = 14.sp, modifier = Modifier.weight(1f))
                         AppSwitch(checked = row.on, onCheckedChange = onSwitch)
                     }
@@ -143,15 +171,16 @@ internal fun PluginDetailsPage(
                 }
             }
             if (row.on && row.needsPermission) {
-                OutlinedButton(onClick = onGrant, modifier = Modifier.padding(horizontal = 16.dp)) { Text("Grant permissions") }
+                OutlinedButton(onClick = onGrant) { Text("Grant permissions") }
             }
             AppCard(modifier = Modifier.fillMaxWidth()) { PluginDetailSections(PluginDetails.sections(row.plugin, worksWith)) }
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 if (onOpenScreen != null) OutlinedButton(onClick = onOpenScreen, modifier = Modifier.padding(end = 8.dp)) { Text("Open") }
                 // Only while off: a running plugin would write its data again at once.
                 OutlinedButton(onClick = { confirm = true }, enabled = !row.on) { Text("Delete its data") }
             }
-            if (row.on) AppText(text = "Turn it off to delete its data.", fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
+            if (row.on) AppText(text = "Turn it off to delete its data.", fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
     if (confirm) {

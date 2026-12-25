@@ -93,7 +93,7 @@ internal fun AppLogContent(
 ) {
     AppSubScreen(title = "App log", onBack = onBack) {
         AppText(text = LOG_LIMIT_NOTE, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp))
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             FilterChip(selected = filter == null, onClick = { onFilter(null) }, label = { Text("All") }, modifier = Modifier.padding(end = 6.dp))
             LogSource.entries.forEach { s ->
                 FilterChip(selected = filter == s, onClick = { onFilter(s) }, label = { Text(s.label) }, modifier = Modifier.padding(end = 6.dp))
@@ -106,7 +106,7 @@ internal fun AppLogContent(
             val listState = rememberLazyListState()
             val nearEnd by remember { derivedStateOf { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= listState.layoutInfo.totalItemsCount - 50 } }
             LaunchedEffect(nearEnd, shown.size) { if (nearEnd) onMore() }
-            LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 items(shown, key = { it.id }) { s -> LogRow(s.line) }
             }
         }

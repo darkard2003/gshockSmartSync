@@ -52,8 +52,15 @@ fun NotificationSettingsContent(
     val can = !ui.working
     val s = ui.sounds
     AppSubScreen(title = "Notification settings", onBack = onBack) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth()) {
-            AppText(text = NOTIFICATION_SOUNDS_INTRO, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AppText(text = NOTIFICATION_SOUNDS_INTRO, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
             ModeRow("Sound", s?.soundMode, can && s != null, viewModel::setSoundMode)
             ModeRow("Vibration", s?.vibrationMode, can && s != null, viewModel::setVibrationMode)
             // The GBX-H5600 sends no pattern byte: the row is hidden then (a read that failed still shows "-").
@@ -64,7 +71,7 @@ fun NotificationSettingsContent(
             val vibrationCustom = s?.vibrationMode == NotificationSoundCodec.CUSTOM
             // Per-event switches only in Custom: in Off or On they do nothing and only looked like "all off".
             if (s != null && (soundCustom || vibrationCustom)) {
-                AppText(text = "Custom: choose per event", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                AppText(text = "Custom: choose per event", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                 NotificationSoundCodec.EVENTS.forEachIndexed { event, name ->
                     EventRow(
                         name = name,
@@ -96,7 +103,7 @@ internal val MODE_CHOICES = listOf(0 to "Off", 2 to "On (all events)", Notificat
 
 @Composable
 private fun ModeRow(title: String, mode: Int?, enabled: Boolean, onChoose: (Int) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
         AppTextLarge(text = title)
         Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
             MODE_CHOICES.forEach { (value, label) ->
@@ -120,7 +127,7 @@ private fun EventRow(
     onVibration: (Boolean) -> Unit,
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             AppTextLarge(text = name)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (sound != null) Row(verticalAlignment = Alignment.CenterVertically) {

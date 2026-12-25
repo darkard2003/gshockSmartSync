@@ -4,6 +4,7 @@ import AppSwitch
 import AppText
 import AppTextLarge
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,7 +29,6 @@ import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
-import org.avmedia.gshockGoogleSync.ui.common.HorizontalSeparator
 import org.avmedia.smartsync.plugin.api.PluginAccess
 import org.avmedia.smartsync.plugin.api.PluginIcon
 import org.avmedia.smartsync.plugin.api.WatchPlugin
@@ -129,9 +130,14 @@ internal fun PluginActionCard(plugin: WatchPlugin, on: Boolean, onSwitch: (Boole
     val ui = plugin.ui ?: return
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 PluginIconView(plugin.icon)
-                HorizontalSeparator(width = 4.dp)
                 AppTextLarge(text = plugin.name, modifier = Modifier.weight(1f))
                 AppSwitch(checked = on, onCheckedChange = onSwitch)
             }
@@ -149,15 +155,24 @@ internal fun PluginCard(
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().let { m -> onOpen?.let { m.clickable(onClick = it) } ?: m }.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .let { m -> onOpen?.let { m.clickable(onClick = it) } ?: m }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PluginIconView(plugin.icon)
-            HorizontalSeparator(width = 8.dp)
             Column(modifier = Modifier.weight(1f)) {
-                AppTextLarge(text = plugin.name)
-                AppText(
-                    text = listOf(versionOf(plugin), status).filter { it.isNotBlank() }.joinToString("  ·  "), fontSize = 12.sp,
+                Text(
+                    text = plugin.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = listOf(versionOf(plugin), status).filter { it.isNotBlank() }.joinToString("  ·  "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = onStatus?.let { Modifier.clickable(onClick = it) } ?: Modifier,
                 )
             }

@@ -1,6 +1,7 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
 import AppText
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,7 +47,14 @@ fun WatchFaceContent(
     val face = ui.face
     val idle = face != null && !ui.working
     AppSubScreen(title = "Watch face", onBack = onBack) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             ValueRow(
                 title = "Face",
                 value = face?.let { WatchFaceCodec.faceName(it.face) } ?: "-",

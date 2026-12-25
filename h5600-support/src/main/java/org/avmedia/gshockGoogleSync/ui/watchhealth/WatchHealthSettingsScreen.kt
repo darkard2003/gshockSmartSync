@@ -1,6 +1,7 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
 import AppText
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -62,7 +63,14 @@ fun WatchHealthSettingsContent(
     var editing by remember { mutableStateOf<Editing?>(null) }
     val can = !ui.working
     AppSubScreen(title = "Watch health settings", onBack = onBack) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             ProfileSection(ui) { editing = it }
             val hr = ui.heartRate
             ValueRow("Heart rate measurement", hr?.let { HEART_RATE_MODES[it.mode] } ?: "-", can && hr != null) { editing = Editing.HeartRate }

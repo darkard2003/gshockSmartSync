@@ -58,7 +58,7 @@ fun ValueRow(
                     .fillMaxWidth()
                     .alpha(if (enabled) 1f else 0.5f)
                     .then(if (enabled && onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -90,7 +90,7 @@ fun SwitchRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(if (enabled) 1f else 0.5f)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

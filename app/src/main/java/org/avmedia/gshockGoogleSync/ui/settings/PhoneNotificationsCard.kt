@@ -89,8 +89,8 @@ fun PhoneNotificationsContent(
     warning: String? = null,
     onOpenAccess: () -> Unit = {},
 ) {
-    AppCard(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    AppCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             AppText("Phone notifications on the watch", fontSize = 18.sp)
             PhoneNotificationMode.entries.forEach { m ->
                 Row(

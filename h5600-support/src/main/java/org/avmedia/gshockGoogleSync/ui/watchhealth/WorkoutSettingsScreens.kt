@@ -56,7 +56,14 @@ fun WorkoutSettingsListContent(
 ) {
     val family = ActivityModels.H5600
     AppSubScreen(title = "Activity settings", onBack = onBack) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             val all = ui.activities
             if (all != null) {
                 val on = ActivityModels.visible(family, all)
@@ -102,7 +109,14 @@ fun WorkoutActivityContent(
     var picker by remember { mutableStateOf<String?>(null) }
     val can = !ui.working
     AppSubScreen(title = ActivityModels.name(ActivityModels.H5600, ui.activity), onBack = onBack) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             Section("Auto lap and pause")
             val run = ui.run
             SwitchRow("Auto pause", run?.autoPause ?: false, can && run != null) { viewModel.setAutoPause(it) }
