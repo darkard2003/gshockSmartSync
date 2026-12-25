@@ -67,6 +67,13 @@ constructor(
     private val _showPreparing = MutableStateFlow(false)
     val showPreparing: StateFlow<Boolean> = _showPreparing
 
+    private val _isPairing = MutableStateFlow(false)
+    val isPairing: StateFlow<Boolean> = _isPairing
+
+    fun setPairing(pairing: Boolean) {
+        _isPairing.value = pairing
+    }
+
     init {
         viewModelScope.launch {
             val savedName = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_NAME, noWatchString) ?: noWatchString
@@ -145,6 +152,7 @@ constructor(
                 return
             }
 
+            _isPairing.value = true
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
                 showPreparingUi()
             }
@@ -152,16 +160,19 @@ constructor(
             associate(context, object : ICDPDelegate {
                 override fun onChooserReady(chooserLauncher: IntentSender) {
                     hidePreparingUi()
+                    _isPairing.value = false
                     delegate.onChooserReady(chooserLauncher)
                 }
 
                 override fun onError(error: String) {
                     hidePreparingUi()
+                    _isPairing.value = false
                     delegate.onError(error)
                 }
             })
         } catch (e: Exception) {
             hidePreparingUi()
+            _isPairing.value = false
             delegate.onError(appContext.getString(R.string.pairing_failed_generic, e.message ?: "Unknown error"))
         }
     }
@@ -171,6 +182,8 @@ constructor(
             companionDeviceCoordinator.ensureLocalStorageCleaned()
             val associations = api.getAssociationsWithNames(appContext)
             val lastAddress = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_ADDRESS, "")
+            val lastDeviceName = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_NAME, noWatchString)
+                ?.takeIf { it.isNotBlank() && it != noWatchString }
 
             val associationsByAddress = associations.associateBy { it.address.uppercase() }
             val allAddresses = (associations.map { it.address } + LocalDataStorage.getDeviceAddresses(appContext))
@@ -181,8 +194,8 @@ constructor(
                 val association = associationsByAddress[address.uppercase()]
                 val isLastUsed = address.equals(lastAddress, ignoreCase = true)
                 val name = association?.name?.takeIf { it.isNotBlank() }
-                    ?: LocalDataStorage.getDeviceName(appContext, address)
-                    ?: noWatchString
+                    ?: LocalDataStorage.getDeviceName(appContext, address)?.takeIf { it.isNotBlank() }
+                    ?: if (isLastUsed && lastDeviceName != null) lastDeviceName else noWatchString
                 val isAlwaysConnected = org.avmedia.gshockapi.WatchInfo.isAlwaysConnected(name)
                 DeviceItem(
                     name, address, isLastUsed, isAlwaysConnected,

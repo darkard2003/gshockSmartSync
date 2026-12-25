@@ -47,5 +47,10 @@ fun PopupMessageReceiver(duration: SnackbarDuration = SnackbarDuration.Short) {
     Box(
         modifier = Modifier.fillMaxSize().systemBarsPadding(),
         contentAlignment = Alignment.BottomCenter, // Align the popup at the bottom
-    ) { SnackbarHost(hostState = snackbarHostState, modifier = Modifier.padding(16.dp)) }
+    ) {
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 92.dp),
+        )
+    }
 }

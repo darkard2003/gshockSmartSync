@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.EventStorage
 import org.avmedia.gshockGoogleSync.ActionContainer
+import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
 import org.avmedia.gshockGoogleSync.session.ChangeTracker
 import org.avmedia.gshockGoogleSync.session.ComponentId
 import org.avmedia.gshockGoogleSync.session.SessionManager
@@ -52,10 +53,15 @@ class EventViewModel @Inject constructor(
     private val _isSending = MutableStateFlow(false)
     val isSending: StateFlow<Boolean> = _isSending
 
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading
+
     private val _isManualMode = MutableStateFlow(eventStorage.isManualMode())
     val isManualMode: StateFlow<Boolean> = _isManualMode
 
     private var loadEventsJob: Job? = null
+    private var loadSeq: Int = 0
+    private var lastSelfSendAtMs: Long = 0L
 
     init {
         refreshState()
@@ -108,43 +114,51 @@ class EventViewModel @Inject constructor(
     }
 
     fun loadEvents() {
+        val seq = ++loadSeq
         loadEventsJob?.cancel()
         loadEventsJob = viewModelScope.launch {
-            runCatching {
-                if (_isManualMode.value) {
-                    val loadedEvents = api.getEventsFromWatch()
-                        .take(EventsModel.MAX_REMINDERS)
-                        .toMutableList()
+            _isLoading.value = true
+            try {
+                runCatching {
+                    if (_isManualMode.value) {
+                        val loadedEvents = api.getEventsFromWatch()
+                            .take(EventsModel.MAX_REMINDERS)
+                            .toMutableList()
 
-                    while (loadedEvents.size < EventsModel.MAX_REMINDERS) {
-                        loadedEvents.add(
-                            Event(
-                                "",
-                                EventsModel.createEventDate(
-                                    System.currentTimeMillis(),
-                                    java.time.ZoneId.systemDefault()
-                                ),
-                                null,
-                                repeatPeriod = RepeatPeriod.NEVER,
-                                daysOfWeek = null,
-                                enabled = false,
-                                incompatible = false
+                        while (loadedEvents.size < EventsModel.MAX_REMINDERS) {
+                            loadedEvents.add(
+                                Event(
+                                    "",
+                                    EventsModel.createEventDate(
+                                        System.currentTimeMillis(),
+                                        java.time.ZoneId.systemDefault()
+                                    ),
+                                    null,
+                                    repeatPeriod = RepeatPeriod.NEVER,
+                                    daysOfWeek = null,
+                                    enabled = false,
+                                    incompatible = false
+                                )
                             )
-                        )
+                        }
+                        _events.value = loadedEvents
+                        EventsModel.refresh(ArrayList(loadedEvents))
+                        changes.setBaseline(loadedEvents.toList(), loadedEvents)
+                    } else {
+                        val loadedEvents = keepEnabledFlags(calendarEvents.getEventsFromCalendar())
+                            .take(EventsModel.MAX_REMINDERS)
+                        _events.value = loadedEvents
+                        EventsModel.refresh(ArrayList(loadedEvents))
+                        changes.setBaseline(loadedEvents.toList(), loadedEvents)
                     }
-                    _events.value = loadedEvents
-                    EventsModel.refresh(ArrayList(loadedEvents))
-                    changes.setBaseline(loadedEvents.toList(), loadedEvents)
-                } else {
-                    val loadedEvents = keepEnabledFlags(calendarEvents.getEventsFromCalendar())
-                        .take(EventsModel.MAX_REMINDERS)
-                    _events.value = loadedEvents
-                    EventsModel.refresh(ArrayList(loadedEvents))
-                    changes.setBaseline(loadedEvents.toList(), loadedEvents)
+                }.onFailure {
+                    if (it !is kotlinx.coroutines.CancellationException) {
+                        AppSnackbar("Error: ${it.message}")
+                    }
                 }
-            }.onFailure {
-                if (it !is kotlinx.coroutines.CancellationException) {
-                    AppSnackbar("Error: ${it.message}")
+            } finally {
+                if (seq == loadSeq) {
+                    _isLoading.value = false
                 }
             }
         }
@@ -196,13 +210,14 @@ class EventViewModel @Inject constructor(
                 }
             },
             EventAction("EventsUpdated") {
+                val recentlySent = _isSending.value || (System.currentTimeMillis() - lastSelfSendAtMs) < 1_000L
                 @Suppress("UNCHECKED_CAST")
                 val payload = ProgressEvents.getPayload("EventsUpdated") as? List<Event>
                 if (_isManualMode.value && payload != null) {
                     _events.value = payload
                     EventsModel.refresh(ArrayList(payload))
                     changes.setBaseline(payload.toList(), payload)
-                } else {
+                } else if (!recentlySent) {
                     loadEvents()
                 }
             }
@@ -220,6 +235,8 @@ class EventViewModel @Inject constructor(
             if (!setEventsAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
                 return@launch
             }
+            val startMs = System.currentTimeMillis()
+            lastSelfSendAtMs = startMs
             _isSending.value = true
             try {
                 // Disable the Send button right away; it is re-enabled below only if the send fails.
@@ -229,7 +246,9 @@ class EventViewModel @Inject constructor(
                 if (!setEventsAction.runWithEvents(appContext, sent)) {
                     changes.setBaseline(previousBaseline, _events.value)
                 }
+                ensureMinBusyDuration(startMs, 1_100L)
             } finally {
+                lastSelfSendAtMs = System.currentTimeMillis()
                 _isSending.value = false
             }
         }

@@ -1,9 +1,8 @@
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -33,18 +32,18 @@ fun AppText(
     maxLines: Int = Int.MAX_VALUE,
     minLines: Int = 1,
     onTextLayout: ((TextLayoutResult) -> Unit)? = null,
-    style: TextStyle = TextStyle.Default
+    style: TextStyle = LocalTextStyle.current,
 ) {
-    val currentFontScale = LocalDensity.current.fontScale
-    val fixedFontSizeStyle = TextStyle(
-        fontSize = (fontSize / currentFontScale),
-        color = color
-    ).merge(style)
+    val resolvedStyle = if (style == LocalTextStyle.current) {
+        style.copy(fontSize = fontSize, color = color)
+    } else {
+        style.copy(color = if (color != Color.Unspecified) color else style.color)
+    }
 
     Text(
         text = text,
         modifier = modifier,
-        style = fixedFontSizeStyle,
+        style = resolvedStyle,
         fontStyle = fontStyle,
         fontWeight = fontWeight,
         fontFamily = fontFamily,

@@ -1,41 +1,48 @@
 package org.avmedia.gshockGoogleSync.ui.time
 
-import AppTextExtraLarge
-import AppTextLarge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.theme.DigitalTimerTextStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppButton
+import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 
 @Composable
 fun TimerView(
+    timerSeconds: Int,
+    onSetTimer: (hours: Int, minutes: Int, seconds: Int) -> Unit,
+    onUpdateTimer: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    timeModel: TimeViewModel = hiltViewModel()
+    enabled: Boolean = true,
+    isSending: Boolean = false,
 ) {
-    val state by timeModel.state.collectAsState()
-    val isTimerModified by timeModel.isTimerModified.collectAsState()
     var showTimerDialog by remember { mutableStateOf(false) }
 
     fun makeLongString(inSeconds: Int): String {
@@ -43,63 +50,78 @@ fun TimerView(
         val minutesAndSeconds = inSeconds % 3600
         val minutes = minutesAndSeconds / 60
         val seconds = minutesAndSeconds % 60
-
         return "${"%02d".format(hours)}:${"%02d".format(minutes)}:${"%02d".format(seconds)}"
     }
 
-    val handleDismiss: () -> Unit = {
-        showTimerDialog = false
-    }
-
+    val handleDismiss: () -> Unit = { showTimerDialog = false }
     val handleConfirm: (hours: Int, minutes: Int, seconds: Int) -> Unit =
         { hours, minutes, seconds ->
-            timeModel.onAction(TimeAction.SetTimer(hours, minutes, seconds))
+            onSetTimer(hours, minutes, seconds)
             showTimerDialog = false
         }
 
-    AppCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentHeight()
-    ) {
-        Row(
+    AppCard(modifier = modifier.fillMaxWidth()) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(2f)
-                    .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                AppTextLarge(
-                    text = stringResource(R.string.timer),
-                    modifier = Modifier.padding(start = 6.dp)
+                Text(
+                    text = stringResource(R.string.timer).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = 0.8.sp,
                 )
-                TimerTimeView(
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                        .clickable { showTimerDialog = true },
-                    timeText = makeLongString(state.timer)
-                )
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showTimerDialog = true }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Tap to edit",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(0.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                SendTimerButton(
-                    modifier = Modifier.padding(0.dp),
-                    onClick = {
-                        timeModel.onAction(TimeAction.UpdateTimer(state.timer))
-                    },
-                    enabled = isTimerModified
+                Text(
+                    text = makeLongString(timerSeconds),
+                    style = DigitalTimerTextStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showTimerDialog = true }
+                        .padding(end = 12.dp),
+                )
+
+                AppButton(
+                    text = stringResource(R.string.send_to_watch),
+                    onClick = { onUpdateTimer(timerSeconds) },
+                    enabled = enabled,
+                    isLoading = isSending,
+                    style = AppButtonStyle.Tonal,
+                    icon = Icons.Rounded.Timer,
                 )
             }
         }
@@ -107,44 +129,22 @@ fun TimerView(
 
     if (showTimerDialog) {
         Dialog(onDismissRequest = handleDismiss) {
-            Box(
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(0.dp)
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
             ) {
-                val (hours, minutes, seconds) = convertSecondsToTime(state.timer)
+                val (hours, minutes, seconds) = convertSecondsToTime(timerSeconds)
                 TimerPicker(
                     hours = hours,
                     minutes = minutes,
                     seconds = seconds,
-                    onDismiss = { handleDismiss() },
-                    onSubmit = { hr, min, sec -> handleConfirm(hr, min, sec) }
+                    onDismiss = handleDismiss,
+                    onSubmit = handleConfirm,
                 )
             }
         }
     }
-}
-
-@Composable
-fun TimerTimeView(modifier: Modifier = Modifier, timeText: String) {
-    AppTextExtraLarge(
-        text = timeText,
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun SendTimerButton(
-    modifier: Modifier = Modifier, onClick: () -> Unit, enabled: Boolean = true,
-) {
-    AppButton(
-        text = stringResource(
-            R.string.send_to_watch
-        ),
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-    )
 }
 
 fun convertSecondsToTime(totalSeconds: Int): Triple<Int, Int, Int> {
@@ -157,5 +157,5 @@ fun convertSecondsToTime(totalSeconds: Int): Triple<Int, Int, Int> {
 @Preview(showBackground = true)
 @Composable
 fun PreviewTimerView() {
-    TimerView(Modifier)
+    TimerView(timerSeconds = 300, onSetTimer = { _, _, _ -> }, onUpdateTimer = {})
 }

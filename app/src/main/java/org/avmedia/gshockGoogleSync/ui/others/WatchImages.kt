@@ -14,3 +14,17 @@ fun watchImageResId(watchName: String): Int = when {
     "OCW-S400" in watchName -> R.drawable.ocw_s400
     else -> R.drawable.gw_b5600
 }
+
+fun isAlwaysConnectedWatch(watchName: String): Boolean =
+    "H5600" in watchName || "ECB" in watchName || "OCW-S400" in watchName
+
+fun formatWatchModelTitle(watchName: String): Pair<String, String> {
+    val trimmed = watchName.trim()
+    if (trimmed.isEmpty()) return "" to ""
+    return if (trimmed.startsWith("CASIO", ignoreCase = true)) {
+        val model = trimmed.substring(5).trim()
+        "CASIO" to model.ifEmpty { "G-SHOCK" }
+    } else {
+        "" to trimmed
+    }
+}

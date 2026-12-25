@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.ActionContainer
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.TimeSettingsStorage
 import org.avmedia.gshockGoogleSync.session.ChangeTracker
@@ -51,13 +52,17 @@ data class TimeState(
     val isVoiceCommandSupported: Boolean = false,
     val isVoiceVerbose: Boolean = true,
     val isSendingTime: Boolean = false,
+    val isSendingTimer: Boolean = false,
     /** True while the values shown are the stored ones and the watch is being read. */
     val updating: Boolean = false,
     /** True while the watch values shown are the stored ones, not yet confirmed by the watch on this link. */
     val fromStore: Boolean = false,
     /** When the stored values were saved, epoch millis; 0 = not known. */
     val storedAtMs: Long = 0L,
-)
+) {
+    val isBusy: Boolean
+        get() = updating || isSendingTime || isSendingTimer
+}
 
 sealed interface TimeAction {
     data class SetTimer(val hours: Int, val minutes: Int, val seconds: Int) : TimeAction
@@ -138,16 +143,26 @@ class TimeViewModel @Inject constructor(
                 timerChanges.update(newTimer)
             }
 
-            is TimeAction.UpdateTimer -> viewModelScope.launch {
-                val setTimerAction =
-                    actionContainer.getAction(ActionContainer.SetTimerAction::class.java)
-                if (setTimerAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
-                    // Disable the Send button right away; it is re-enabled only if the send fails.
-                    val sent = _state.value.timer
-                    val previousBaseline = timerChanges.baseline()
-                    timerChanges.setBaseline(sent, sent)
-                    if (!setTimerAction.runWithTimer(appContext, action.timeMs)) {
-                        timerChanges.setBaseline(previousBaseline, _state.value.timer)
+            is TimeAction.UpdateTimer -> {
+                if (_state.value.isSendingTimer) return
+                viewModelScope.launch {
+                    val startMs = System.currentTimeMillis()
+                    _state.update { it.copy(isSendingTimer = true) }
+                    try {
+                        val setTimerAction =
+                            actionContainer.getAction(ActionContainer.SetTimerAction::class.java)
+                        if (setTimerAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
+                            // Disable the Send button right away; it is re-enabled only if the send fails.
+                            val sent = _state.value.timer
+                            val previousBaseline = timerChanges.baseline()
+                            timerChanges.setBaseline(sent, sent)
+                            if (!setTimerAction.runWithTimer(appContext, action.timeMs)) {
+                                timerChanges.setBaseline(previousBaseline, _state.value.timer)
+                            }
+                        }
+                        ensureMinBusyDuration(startMs, 750L)
+                    } finally {
+                        _state.update { it.copy(isSendingTimer = false) }
                     }
                 }
             }
@@ -156,14 +171,18 @@ class TimeViewModel @Inject constructor(
                 if (_state.value.isSendingTime) return
                 _state.update { it.copy(isSendingTime = true) }
                 viewModelScope.launch {
-                    runCatching {
-                        watchTimeUpdater.updateTime()
-                        readState() // wait for the read-back, so the button stays disabled until it's done
-                    }.onFailure { e ->
-                        AppSnackbar(e.message ?: "Api Error")
+                    val startMs = System.currentTimeMillis()
+                    try {
+                        runCatching {
+                            watchTimeUpdater.updateTime()
+                            readState() // wait for the read-back, so the button stays disabled until it's done
+                        }.onFailure { e ->
+                            AppSnackbar(e.message ?: "Api Error")
+                        }
+                        ensureMinBusyDuration(startMs, 500L)
+                    } finally {
+                        _state.update { it.copy(isSendingTime = false) }
                     }
-                    // The button stays disabled until the time is set and read back.
-                    _state.update { it.copy(isSendingTime = false) }
                 }
             }
 

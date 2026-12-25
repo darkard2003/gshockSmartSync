@@ -2,12 +2,11 @@ package org.avmedia.gshockGoogleSync.ui.settings
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,24 +15,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.h5600.H5600Feature
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
+import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
+import org.avmedia.gshockGoogleSync.ui.common.BusyLockContainer
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.InfoButton
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
+import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
 import org.avmedia.gshockGoogleSync.ui.common.WatchFeature
-import org.avmedia.gshockGoogleSync.h5600.H5600Feature
-import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 import org.avmedia.gshockGoogleSync.ui.watchhealth.WatchHealthLinks
 import org.avmedia.gshockGoogleSync.utils.Utils
+import org.avmedia.gshockGoogleSync.watch.WatchInfoH5600Features
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
@@ -46,25 +47,57 @@ fun SettingsScreen(
     onOpenWorkouts: () -> Unit = {},
     onOpenTide: () -> Unit = {},
 ) {
+    val settingsViewModel: SettingsViewModel = hiltViewModel()
+    val isLoading by settingsViewModel.isLoading.collectAsState()
+    val isAutoFilling by settingsViewModel.isAutoFilling.collectAsState()
+    val isSending by settingsViewModel.isSending.collectAsState()
+    val isBusy = isLoading || isAutoFilling || isSending
+
+    val statusSubtitle = when {
+        isSending -> "Sending settings to watch…"
+        isAutoFilling -> "Applying recommended settings…"
+        isLoading -> "Syncing settings from watch…"
+        else -> null
+    }
+
     GShockSmartSyncTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                ScreenTitle(stringResource(id = R.string.settings), Modifier)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(0.dp)
-                        .fillMaxWidth()
+                ScreenTitle(
+                    text = stringResource(id = R.string.settings),
+                    subtitle = statusSubtitle,
+                )
+                SyncProgressBar(visible = isBusy)
+                BusyLockContainer(
+                    locked = isBusy,
+                    modifier = Modifier.weight(1f),
                 ) {
-                    SettingsList(onOpenWatchFace, onOpenWatchHealth, onOpenNotifications, onOpenWorkouts, onOpenTide)
-                    // Last: one Plugins row (its own screen lists them), then About.
-                    SettingsBottomLinks(onOpenPlugins = onOpenPlugins, onOpenAbout = onOpenAbout)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        SettingsList(
+                            onOpenWatchFace = onOpenWatchFace,
+                            onOpenWatchHealth = onOpenWatchHealth,
+                            onOpenNotifications = onOpenNotifications,
+                            onOpenWorkouts = onOpenWorkouts,
+                            onOpenTide = onOpenTide,
+                        )
+                        // Last: one Plugins row (its own screen lists them), then About.
+                        SettingsBottomLinks(onOpenPlugins = onOpenPlugins, onOpenAbout = onOpenAbout)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                 }
-                BottomRow(modifier = Modifier.fillMaxWidth())
+                BottomRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    settingsViewModel = settingsViewModel,
+                )
             }
         }
     }
@@ -80,7 +113,7 @@ fun SettingsList(
 ) {
     val settingsViewModel: SettingsViewModel = hiltViewModel()
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The watch face and the health settings of the DW-H5600 family open from the top of Settings.
         WatchInfoH5600Features.registry.let { h5600 ->
             WatchHealthLinks(
@@ -117,48 +150,42 @@ fun SettingsList(
 @Composable
 fun BottomRow(modifier: Modifier, settingsViewModel: SettingsViewModel = hiltViewModel()) {
     val isModified by settingsViewModel.isModified.collectAsState()
+    val isLoading by settingsViewModel.isLoading.collectAsState()
+    val isAutoFilling by settingsViewModel.isAutoFilling.collectAsState()
+    val isSending by settingsViewModel.isSending.collectAsState()
     // AUTO fills in basic watch settings (language, formats, light...), so it is only offered
     // on watches that have them.
     val hasWatchSettings = LocalWatchFeatureManager.current.isFeatureSupported("settings.watch_settings")
-    Column(
+
+    val autoButton = ButtonData(
+        text = Utils.shortenStringNewLine(
+            stringResource(id = R.string.auto_configure_settings),
+            15,
+            "AUTO"
+        ),
+        onClick = settingsViewModel::setSmartDefaults,
+        enabled = !isLoading && !isSending,
+        isLoading = isAutoFilling,
+        style = AppButtonStyle.Tonal,
+    )
+    val sendButton = ButtonData(
+        text = stringResource(id = R.string.send_to_watch),
+        onClick = settingsViewModel::sendToWatch,
+        enabled = isModified && !isLoading && !isAutoFilling,
+        isLoading = isSending,
+        style = AppButtonStyle.Primary,
+    )
+    val buttons = if (hasWatchSettings) listOf(autoButton, sendButton) else listOf(sendButton)
+
+    ButtonsRow(
+        buttons = buttons,
         modifier = modifier,
-        verticalArrangement = Arrangement.Bottom,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                if (hasWatchSettings) {
-                    InfoButton(infoText = stringResource(id = R.string.auto_fill_help))
-                }
-            }
-
-            val autoButton = ButtonData(
-                text = Utils.shortenStringNewLine(
-                    stringResource(id = R.string.auto_configure_settings),
-                    15,
-                    "AUTO"
-                ),
-                onClick = settingsViewModel::setSmartDefaults
-            )
-            val sendButton = ButtonData(
-                text = stringResource(id = R.string.send_to_watch),
-                onClick = settingsViewModel::sendToWatch,
-                enabled = isModified
-            )
-            val buttons = if (hasWatchSettings) listOf(autoButton, sendButton) else listOf(sendButton)
-
-            ButtonsRow(buttons = buttons, modifier = Modifier.weight(2.5f))
-            Spacer(modifier = Modifier.weight(.5f))
-        }
-    }
+        leadingContent = if (hasWatchSettings) {
+            { InfoButton(infoText = stringResource(id = R.string.auto_fill_help)) }
+        } else {
+            null
+        },
+    )
 }
 
 @Preview(showBackground = true)

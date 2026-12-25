@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.ActionContainer
 import org.avmedia.gshockGoogleSync.AlarmsWritten
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.AlarmNameStorage
 import org.avmedia.gshockGoogleSync.session.ChangeTracker
@@ -69,6 +70,16 @@ class AlarmViewModel @Inject constructor(
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val events: SharedFlow<String> = _events.asSharedFlow()
 
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _isSendingToWatch = MutableStateFlow(false)
+    val isSendingToWatch: StateFlow<Boolean> = _isSendingToWatch.asStateFlow()
+
+    private val _isSendingToPhone = MutableStateFlow(false)
+    val isSendingToPhone: StateFlow<Boolean> = _isSendingToPhone.asStateFlow()
+
+    private var loadSeq: Int = 0
     private var eventSubscription: AutoCloseable? = null
 
     init {
@@ -101,32 +112,40 @@ class AlarmViewModel @Inject constructor(
     }
 
     private suspend fun fetchAndApplyAlarms() {
-        runCatching {
-            alarmNameStorage.load()
+        val seq = ++loadSeq
+        _isLoading.value = true
+        try {
+            runCatching {
+                alarmNameStorage.load()
 
-            val alarmsFromWatch = api.getAlarms()
-                .take(watchFeatureManager.getAlarmCount())
-                .mapIndexed { index, alarm ->
-                    // Use AlarmNameStorage to get the name
-                    val name = alarmNameStorage.get(index)
-                    alarm.copy(name = name)
+                val alarmsFromWatch = api.getAlarms()
+                    .take(watchFeatureManager.getAlarmCount())
+                    .mapIndexed { index, alarm ->
+                        // Use AlarmNameStorage to get the name
+                        val name = alarmNameStorage.get(index)
+                        alarm.copy(name = name)
+                    }
+
+                val newAlarms = if (watchFeatureManager.isFeatureSupported("alarms.chime")) {
+                    val settings = api.getSettings()
+                    alarmsFromWatch.mapIndexed { index, alarm ->
+                        if (index == 0) alarm.copy(hasHourlyChime = settings.hourlyChime)
+                        else alarm
+                    }
+                } else {
+                    alarmsFromWatch
                 }
 
-            val newAlarms = if (watchFeatureManager.isFeatureSupported("alarms.chime")) {
-                val settings = api.getSettings()
-                alarmsFromWatch.mapIndexed { index, alarm ->
-                    if (index == 0) alarm.copy(hasHourlyChime = settings.hourlyChime)
-                    else alarm
-                }
-            } else {
-                alarmsFromWatch
+                _alarms.value = newAlarms
+                changes.setBaseline(newAlarms.toList(), newAlarms)
+                ProgressEvents.onNext("Alarms Loaded")
+            }.onFailure {
+                sessionManager.onError()
             }
-
-            _alarms.value = newAlarms
-            changes.setBaseline(newAlarms.toList(), newAlarms)
-            ProgressEvents.onNext("Alarms Loaded")
-        }.onFailure {
-            sessionManager.onError()
+        } finally {
+            if (seq == loadSeq) {
+                _isLoading.value = false
+            }
         }
     }
 
@@ -186,31 +205,39 @@ class AlarmViewModel @Inject constructor(
      *    button simply becomes disabled again.
      */
     fun sendAlarmsToWatch() {
+        if (_isSendingToWatch.value) return
         // Disable the Send button right away; it is re-enabled below only if the send fails.
         val previousBaseline = changes.baseline()
         changes.setBaseline(_alarms.value, _alarms.value)
         viewModelScope.launch {
-            // Before sending, process the alarms to handle null names.
-            val alarmsToSend = _alarms.value.map { alarm ->
-                if (alarm.name == null) alarm.copy(name = "") else alarm
-            }
+            val startMs = System.currentTimeMillis()
+            _isSendingToWatch.value = true
+            try {
+                // Before sending, process the alarms to handle null names.
+                val alarmsToSend = _alarms.value.map { alarm ->
+                    if (alarm.name == null) alarm.copy(name = "") else alarm
+                }
 
-            val setAlarmAction = actionContainer.getAction(ActionContainer.SetAlarmAction::class.java)
-            if (!setAlarmAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
-                changes.setBaseline(previousBaseline, _alarms.value)
-                _events.emit(appContext.getString(R.string.alarm_send_failed))
-                return@launch
-            }
+                val setAlarmAction = actionContainer.getAction(ActionContainer.SetAlarmAction::class.java)
+                if (!setAlarmAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
+                    changes.setBaseline(previousBaseline, _alarms.value)
+                    _events.emit(appContext.getString(R.string.alarm_send_failed))
+                    return@launch
+                }
 
-            val saved = setAlarmAction.runWithAlarms(
-                appContext,
-                alarmsToSend,
-                updateHourlyChime = watchFeatureManager.isFeatureSupported("alarms.chime"),
-            )
+                val saved = setAlarmAction.runWithAlarms(
+                    appContext,
+                    alarmsToSend,
+                    updateHourlyChime = watchFeatureManager.isFeatureSupported("alarms.chime"),
+                )
 
-            if (!saved) {
-                changes.setBaseline(previousBaseline, _alarms.value)
-                _events.emit(appContext.getString(R.string.alarm_send_failed))
+                if (!saved) {
+                    changes.setBaseline(previousBaseline, _alarms.value)
+                    _events.emit(appContext.getString(R.string.alarm_send_failed))
+                }
+                ensureMinBusyDuration(startMs, 750L)
+            } finally {
+                _isSendingToWatch.value = false
             }
         }
     }
@@ -222,30 +249,36 @@ class AlarmViewModel @Inject constructor(
      * It includes a delay between intents to ensure they are processed correctly.
      */
     fun sendAlarmsToPhone() {
+        if (_isSendingToPhone.value) return
         val days = arrayListOf(
             Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
             Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY
         )
 
         viewModelScope.launch {
-            _alarms.value
-                .withIndex()
-                .filter { it.value.enabled }
-                .forEach { (_, alarm) ->
-                    val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
-                        putExtra(AlarmClock.EXTRA_MESSAGE, alarm.name)
-                        putExtra(AlarmClock.EXTRA_HOUR, alarm.hour)
-                        putExtra(AlarmClock.EXTRA_MINUTES, alarm.minute)
-                        putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
-                        putExtra(AlarmClock.EXTRA_DAYS, days)
-                        putExtra(AlarmClock.EXTRA_SKIP_UI, true)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
+            _isSendingToPhone.value = true
+            try {
+                _alarms.value
+                    .withIndex()
+                    .filter { it.value.enabled }
+                    .forEach { (_, alarm) ->
+                        val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
+                            putExtra(AlarmClock.EXTRA_MESSAGE, alarm.name)
+                            putExtra(AlarmClock.EXTRA_HOUR, alarm.hour)
+                            putExtra(AlarmClock.EXTRA_MINUTES, alarm.minute)
+                            putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_TIME)
+                            putExtra(AlarmClock.EXTRA_DAYS, days)
+                            putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
 
-                    api.preventReconnection()
-                    appContext.startActivity(intent)
-                    delay(kotlin.time.Duration.parse("1s")) // Wait 1 second before processing the next one
-                }
+                        api.preventReconnection()
+                        appContext.startActivity(intent)
+                        delay(kotlin.time.Duration.parse("1s")) // Wait 1 second before processing the next one
+                    }
+            } finally {
+                _isSendingToPhone.value = false
+            }
         }
     }
 }

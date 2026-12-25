@@ -11,6 +11,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.SimpleDateFormat
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.ActionContainer
 import org.avmedia.gshockGoogleSync.session.ChangeTracker
@@ -71,6 +73,19 @@ constructor(
     private val _state = MutableStateFlow(SettingsState())
     val state: StateFlow<SettingsState> = _state.asStateFlow()
 
+    private val _isLoading = MutableStateFlow(true)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _isAutoFilling = MutableStateFlow(false)
+    val isAutoFilling: StateFlow<Boolean> = _isAutoFilling.asStateFlow()
+
+    private val _isSending = MutableStateFlow(false)
+    val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
+
+    private var loadJob: Job? = null
+    private var loadSeq: Long = 0L
+    private var lastSelfSendAtMs: Long = 0L
+
     init {
         initializeSettings()
         setupEventSubscription()
@@ -99,33 +114,59 @@ constructor(
         eventSubscription = ProgressEvents.subscribe(
             arrayOf(
                 EventAction("SettingsUpdated") {
+                    if (_isSending.value || (System.currentTimeMillis() - lastSelfSendAtMs) < 1_000L) {
+                        Timber.d("Ignoring self-triggered SettingsUpdated event")
+                        return@EventAction
+                    }
                     val payload = ProgressEvents.getPayload("SettingsUpdated") as? Settings
                     initializeSettings(payload, reason = "SettingsUpdated event")
                 }
             ))
     }
 
+    private fun seedMissingDefaults() {
+        val currentMap = _state.value.settingsMap
+        val defaults = filter(
+            arrayListOf(
+                currentMap[Locale::class.java] ?: Locale(),
+                currentMap[OperationSound::class.java] ?: OperationSound(),
+                currentMap[Light::class.java] ?: Light(),
+                currentMap[PowerSavingMode::class.java] ?: PowerSavingMode(),
+                currentMap[Font::class.java] ?: Font(),
+                currentMap[TimeAdjustment::class.java] ?: TimeAdjustment(appContext),
+            )
+        )
+        updateSettingsAndMap(defaults)
+    }
+
     private fun initializeSettings(freshSettings: Settings? = null, reason: String = "init") {
         Timber.i("Settings re-read from watch, reason=%s, fromPayload=%s", reason, freshSettings != null)
-        val newSettings =
-            arrayListOf(
-                Locale(),
-                OperationSound(),
-                Light(),
-                PowerSavingMode(),
-                Font(),
-                TimeAdjustment(appContext),
-            )
-        updateSettingsAndMap(filter(newSettings))
+        // Preserve existing UI values while refreshing from the watch so nothing flashes back to defaults.
+        seedMissingDefaults()
 
-        viewModelScope.launch(Dispatchers.Default) {
-            val settings = freshSettings ?: api.getSettings()
-            Timber.i("Settings from watch: autoLight=%s, lightDuration=%s", settings.autoLight, settings.lightDuration)
-            val settingsJson = Gson().toJsonTree(settings).asJsonObject
-            val settingStr = Gson().toJson(settingsJson)
-            updateSettingsAndMap(fromJson(settingStr))
-            // The values were just re-read from the watch: this is the new baseline.
-            snapshot().let { changes.setBaseline(it, it) }
+        val seq = ++loadSeq
+        loadJob?.cancel()
+        _isLoading.value = true
+
+        loadJob = viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val settings = freshSettings ?: runCatching { api.getSettings() }
+                    .onFailure { Timber.w(it, "Failed to read settings from watch") }
+                    .getOrNull() ?: return@launch
+                Timber.i("Settings from watch: autoLight=%s, lightDuration=%s", settings.autoLight, settings.lightDuration)
+                val settingsJson = Gson().toJsonTree(settings).asJsonObject
+                val settingStr = Gson().toJson(settingsJson)
+                val parsed = fromJson(settingStr)
+                if (seq == loadSeq) {
+                    updateSettingsAndMap(parsed)
+                    // The values were just re-read from the watch: this is the new baseline.
+                    snapshot().let { changes.setBaseline(it, it) }
+                }
+            } finally {
+                if (seq == loadSeq) {
+                    _isLoading.value = false
+                }
+            }
         }
     }
 
@@ -225,7 +266,14 @@ constructor(
 
     @Synchronized
     fun fromJson(jsonStr: String): ArrayList<Setting> {
-        val updatedObjects = mutableSetOf<Setting>()
+        val currentMap = state.value.settingsMap
+        var locale = (currentMap[Locale::class.java] as? Locale)?.copy() ?: Locale()
+        var opSound = (currentMap[OperationSound::class.java] as? OperationSound)?.copy() ?: OperationSound()
+        var light = (currentMap[Light::class.java] as? Light)?.copy() ?: Light()
+        var powerSaving = (currentMap[PowerSavingMode::class.java] as? PowerSavingMode)?.copy() ?: PowerSavingMode()
+        var font = (currentMap[Font::class.java] as? Font)?.copy() ?: Font()
+        var timeAdjustment = (currentMap[TimeAdjustment::class.java] as? TimeAdjustment)?.copy() ?: TimeAdjustment(appContext)
+
         val jsonObj = JSONObject(jsonStr)
         val jsonObjKeys = jsonObj.keys()
 
@@ -234,122 +282,73 @@ constructor(
             val value = jsonObj[key]
 
             when (key) {
-                "powerSavingMode" -> handlePowerSavingMode(value, updatedObjects)
-                "timeAdjustment" -> handleTimeAdjustment(value, updatedObjects)
-                "adjustmentTimeMinutes" -> handleAdjustmentTimeMinutes(value, updatedObjects)
-                "buttonTone" -> handleButtonTone(value, updatedObjects)
-                "keyVibration" -> handleButtonVibration(value, updatedObjects)
-                "autoLight" -> handleAutoLight(value, updatedObjects)
-                "lightDuration" -> handleLightDuration(value, updatedObjects)
-                "timeFormat" -> handleTimeFormat(value, updatedObjects)
-                "dateFormat" -> handleDateFormat(value, updatedObjects)
-                "language" -> handleLanguage(value, updatedObjects)
-                "font" -> handleFont(value, updatedObjects)
-            }
-        }
-
-        return ArrayList(updatedObjects)
-    }
-
-    private fun handlePowerSavingMode(value: Any, updatedObjects: MutableSet<Setting>) {
-        if (watchFeatureManager.isFeatureSupported("settings.power_saving")) {
-            val setting = state.value.settingsMap[PowerSavingMode::class.java] as PowerSavingMode
-            setting.powerSavingMode = value == true
-            updatedObjects.add(setting)
-        }
-    }
-
-    private fun handleTimeAdjustment(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[TimeAdjustment::class.java] as TimeAdjustment
-        setting.timeAdjustment = value == true
-        updatedObjects.add(setting)
-    }
-
-    private fun handleAdjustmentTimeMinutes(value: Any, updatedObjects: MutableSet<Setting>) {
-        if (!watchFeatureManager.isFeatureSupported("time_adjustment.always_connected")) {
-            val setting = state.value.settingsMap[TimeAdjustment::class.java] as TimeAdjustment
-            setting.adjustmentTimeMinutes = value as Int
-            updatedObjects.add(setting)
-        }
-    }
-
-    private fun handleButtonTone(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[OperationSound::class.java] as OperationSound
-        setting.sound = value == true
-        updatedObjects.add(setting)
-    }
-
-    private fun handleButtonVibration(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[OperationSound::class.java] as OperationSound
-        setting.vibrate = value == true
-        updatedObjects.add(setting)
-    }
-
-    private fun handleAutoLight(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[Light::class.java] as Light
-        setting.autoLight = value == true
-        updatedObjects.add(setting)
-    }
-
-    private fun handleLightDuration(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[Light::class.java] as Light
-        setting.duration =
-            if (value == Light.LightDuration.TWO_SECONDS.value) {
-                Light.LightDuration.TWO_SECONDS
-            } else {
-                Light.LightDuration.FOUR_SECONDS
-            }
-        updatedObjects.add(setting)
-    }
-
-    private fun handleTimeFormat(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[Locale::class.java] as Locale
-        setting.timeFormat =
-            if (value == Locale.TimeFormat.TWELVE_HOURS.value) {
-                Locale.TimeFormat.TWELVE_HOURS
-            } else {
-                Locale.TimeFormat.TWENTY_FOUR_HOURS
-            }
-        updatedObjects.add(setting)
-    }
-
-    private fun handleDateFormat(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[Locale::class.java] as Locale
-        setting.dateFormat =
-            if (value == Locale.DateFormat.MONTH_DAY.value) {
-                Locale.DateFormat.MONTH_DAY
-            } else {
-                Locale.DateFormat.DAY_MONTH
-            }
-        updatedObjects.add(setting)
-    }
-
-    private fun handleLanguage(value: Any, updatedObjects: MutableSet<Setting>) {
-        val setting = state.value.settingsMap[Locale::class.java] as Locale
-        setting.dayOfWeekLanguage =
-            when (value) {
-                Locale.DayOfWeekLanguage.ENGLISH.englishName -> Locale.DayOfWeekLanguage.ENGLISH
-                Locale.DayOfWeekLanguage.SPANISH.englishName -> Locale.DayOfWeekLanguage.SPANISH
-                Locale.DayOfWeekLanguage.FRENCH.englishName -> Locale.DayOfWeekLanguage.FRENCH
-                Locale.DayOfWeekLanguage.GERMAN.englishName -> Locale.DayOfWeekLanguage.GERMAN
-                Locale.DayOfWeekLanguage.ITALIAN.englishName -> Locale.DayOfWeekLanguage.ITALIAN
-                Locale.DayOfWeekLanguage.RUSSIAN.englishName -> Locale.DayOfWeekLanguage.RUSSIAN
-                else -> setting.dayOfWeekLanguage
-            }
-        updatedObjects.add(setting)
-    }
-
-    private fun handleFont(value: Any, updatedObjects: MutableSet<Setting>) {
-        if (watchFeatureManager.isFeatureSupported("settings.multiple_fonts")) {
-            val setting = state.value.settingsMap[Font::class.java] as Font
-            setting.font =
-                if (value == Font.FontType.CLASSIC.value) {
-                    Font.FontType.CLASSIC
-                } else {
-                    Font.FontType.STANDARD
+                "powerSavingMode" -> if (watchFeatureManager.isFeatureSupported("settings.power_saving")) {
+                    powerSaving = powerSaving.copy(powerSavingMode = value == true)
                 }
-            updatedObjects.add(setting)
+                "timeAdjustment" -> timeAdjustment = timeAdjustment.copy(timeAdjustment = value == true)
+                "adjustmentTimeMinutes" -> if (!watchFeatureManager.isFeatureSupported("time_adjustment.always_connected")) {
+                    (value as? Number)?.let {
+                        timeAdjustment = timeAdjustment.copy(adjustmentTimeMinutes = it.toInt())
+                    }
+                }
+                "buttonTone" -> opSound = opSound.copy(sound = value == true)
+                "keyVibration" -> opSound = opSound.copy(vibrate = value == true)
+                "autoLight" -> light = light.copy(autoLight = value == true)
+                "lightDuration" -> light = light.copy(
+                    duration = if (value == Light.LightDuration.TWO_SECONDS.value) {
+                        Light.LightDuration.TWO_SECONDS
+                    } else {
+                        Light.LightDuration.FOUR_SECONDS
+                    }
+                )
+                "timeFormat" -> locale = locale.copy(
+                    timeFormat = if (value == Locale.TimeFormat.TWELVE_HOURS.value) {
+                        Locale.TimeFormat.TWELVE_HOURS
+                    } else {
+                        Locale.TimeFormat.TWENTY_FOUR_HOURS
+                    }
+                )
+                "dateFormat" -> locale = locale.copy(
+                    dateFormat = if (value == Locale.DateFormat.MONTH_DAY.value) {
+                        Locale.DateFormat.MONTH_DAY
+                    } else {
+                        Locale.DateFormat.DAY_MONTH
+                    }
+                )
+                "language" -> {
+                    val lang = when (value) {
+                        Locale.DayOfWeekLanguage.ENGLISH.englishName -> Locale.DayOfWeekLanguage.ENGLISH
+                        Locale.DayOfWeekLanguage.SPANISH.englishName -> Locale.DayOfWeekLanguage.SPANISH
+                        Locale.DayOfWeekLanguage.FRENCH.englishName -> Locale.DayOfWeekLanguage.FRENCH
+                        Locale.DayOfWeekLanguage.GERMAN.englishName -> Locale.DayOfWeekLanguage.GERMAN
+                        Locale.DayOfWeekLanguage.ITALIAN.englishName -> Locale.DayOfWeekLanguage.ITALIAN
+                        Locale.DayOfWeekLanguage.RUSSIAN.englishName -> Locale.DayOfWeekLanguage.RUSSIAN
+                        else -> locale.dayOfWeekLanguage
+                    }
+                    locale = locale.copy(dayOfWeekLanguage = lang)
+                }
+                "font" -> if (watchFeatureManager.isFeatureSupported("settings.multiple_fonts")) {
+                    font = font.copy(
+                        font = if (value == Font.FontType.CLASSIC.value) {
+                            Font.FontType.CLASSIC
+                        } else {
+                            Font.FontType.STANDARD
+                        }
+                    )
+                }
+            }
         }
+
+        return filter(
+            arrayListOf(
+                locale,
+                opSound,
+                light,
+                powerSaving,
+                font,
+                timeAdjustment,
+            )
+        )
     }
 
     @SuppressLint("SimpleDateFormat")
@@ -435,13 +434,21 @@ constructor(
     }
 
     fun setSmartDefaults() {
+        if (_isAutoFilling.value || _isSending.value) return
+        val startMs = System.currentTimeMillis()
+        _isAutoFilling.value = true
         viewModelScope.launch {
-            runCatching {
-                updateSettingsAndMap(getSmartDefaults())
-                state.value.settings.forEach { it.save() }
-                changes.update(snapshot())
+            try {
+                runCatching {
+                    updateSettingsAndMap(getSmartDefaults())
+                    state.value.settings.forEach { it.save() }
+                    changes.update(snapshot())
+                }
+                    .onFailure { e -> AppSnackbar(e.message ?: "Error") }
+            } finally {
+                ensureMinBusyDuration(startMs, 400L)
+                _isAutoFilling.value = false
             }
-                .onFailure { e -> AppSnackbar(e.message ?: "Error") }
         }
     }
 
@@ -485,6 +492,7 @@ constructor(
     private fun snapshot(settings: Settings = buildSettings()): String = Gson().toJson(settings)
 
     fun sendToWatch() {
+        if (_isSending.value || _isAutoFilling.value) return
         val settings = buildSettings()
 
         val settingsAction =
@@ -497,10 +505,19 @@ constructor(
         val sent = snapshot(settings)
         val previousBaseline = changes.baseline()
         changes.setBaseline(sent, sent)
+        val startMs = System.currentTimeMillis()
+        lastSelfSendAtMs = startMs
+        _isSending.value = true
         viewModelScope.launch {
-            val saved = settingsAction.runWithSettings(appContext, settings)
-            if (!saved) {
-                changes.setBaseline(previousBaseline, snapshot())
+            try {
+                val saved = settingsAction.runWithSettings(appContext, settings)
+                if (!saved) {
+                    changes.setBaseline(previousBaseline, snapshot())
+                }
+            } finally {
+                ensureMinBusyDuration(startMs, 750L)
+                lastSelfSendAtMs = System.currentTimeMillis()
+                _isSending.value = false
             }
         }
     }
