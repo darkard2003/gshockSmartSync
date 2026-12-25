@@ -1,109 +1,125 @@
 package org.avmedia.gshockGoogleSync.ui.actions
-import androidx.hilt.navigation.compose.hiltViewModel
 
-import AppTextLarge
-import AppTextLink
 import AppSwitch
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.AppIconFromResource
 import org.avmedia.gshockGoogleSync.ui.common.AppPhoneInputDialog
+import org.avmedia.gshockGoogleSync.ui.common.ValueChip
 
 @Composable
 fun PhoneView(
-    onUpdate: (ActionContainer.PhoneDialAction) -> Unit,
-    actionsViewModel: ActionsViewModel = hiltViewModel(),
+    isEnabled: Boolean,
+    phoneNumber: String,
+    onToggle: (Boolean) -> Unit,
+    onPhoneNumberChange: (String) -> Unit,
 ) {
-    data class ViewState(
-        val isEnabled: Boolean,
-        val phoneNumber: String,
-        val showDialog: Boolean,
-        val action: ActionContainer.PhoneDialAction
-    )
+    var showDialog by remember { mutableStateOf(false) }
 
-    val actions by actionsViewModel.actions.collectAsState()
-    val phoneDialAction =
-        actions.filterIsInstance<ActionContainer.PhoneDialAction>().firstOrNull()
-            ?: actionsViewModel.getAction(ActionContainer.PhoneDialAction::class.java)
-
-    val defaultPhone = "000-000-0000"
-
-    var viewState by
-    remember(actions, phoneDialAction) {
-        mutableStateOf(
-            ViewState(
-                isEnabled = phoneDialAction.enabled,
-                phoneNumber =
-                phoneDialAction
-                    .phoneNumber
-                    .takeIf { it.isNotBlank() }
-                    ?.trim()
-                    ?: defaultPhone,
-                showDialog = false,
-                action = phoneDialAction
-            )
-        )
+    val badgeColor = if (isEnabled) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
     }
+    val iconTint = if (isEnabled) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val isUnset = phoneNumber.isBlank() || phoneNumber == "000-000-0000"
+    val chipLabel = if (isUnset) "Set phone number" else phoneNumber
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppIconFromResource(resourceId = R.drawable.phone, contentDescription = "")
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIconFromResource(
+                    resourceId = R.drawable.phone,
+                    contentDescription = "",
+                    tint = iconTint,
+                    size = 22.dp,
+                )
+            }
 
-            Column(modifier = Modifier.weight(1f).padding(6.dp)) {
-                AppTextLarge(text = stringResource(id = R.string.make_phonecall))
-
-                AppTextLink(
-                    text = viewState.phoneNumber,
-                    modifier =
-                    Modifier.clickable {
-                        viewState = viewState.copy(showDialog = true)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(id = R.string.make_phonecall),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isEnabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    textAlign = TextAlign.Start,
-                    fontSize = 20.sp
                 )
 
-                if (viewState.showDialog) {
+                ValueChip(
+                    text = chipLabel,
+                    onClick = { showDialog = true },
+                    trailingIcon = Icons.Rounded.Edit,
+                    containerColor = if (isUnset) {
+                        MaterialTheme.colorScheme.surfaceContainerHighest
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                    contentColor = if (isUnset) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    },
+                )
+
+                if (showDialog) {
                     AppPhoneInputDialog(
-                        initialPhoneNumber = viewState.phoneNumber,
-                        onDismiss = { viewState = viewState.copy(showDialog = false) },
+                        initialPhoneNumber = phoneNumber,
+                        onDismiss = { showDialog = false },
                         onPhoneNumberValidated = { newValue ->
-                            val newPhone = newValue.ifEmpty { defaultPhone }
-                            viewState =
-                                viewState.copy(phoneNumber = newPhone, showDialog = false)
-                            viewState.action.phoneNumber = newPhone
-                            onUpdate(viewState.action)
+                            onPhoneNumberChange(newValue)
+                            showDialog = false
                         }
                     )
                 }
             }
 
             AppSwitch(
-                checked = viewState.isEnabled,
-                onCheckedChange = { newValue: Boolean ->
-                    viewState = viewState.copy(isEnabled = newValue)
-                    viewState.action.enabled = newValue
-                    onUpdate(viewState.action)
-                }
+                checked = isEnabled,
+                onCheckedChange = onToggle,
             )
         }
     }

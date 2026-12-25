@@ -1,17 +1,19 @@
 package org.avmedia.gshockGoogleSync
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.automirrored.rounded.EventNote
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.res.vectorResource
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
-import org.avmedia.gshockGoogleSync.utils.Utils
 
 data class BottomNavigationItem(
     val label: String = "",
-    val icon: ImageVector = Icons.Filled.Home,
+    val icon: ImageVector = Icons.Rounded.Schedule,
     val route: String = "",
 ) {
     @Composable
@@ -20,17 +22,13 @@ data class BottomNavigationItem(
 
         val baseItems = mutableListOf(
             BottomNavigationItem(
-                label = Utils.shortenString(
-                    stringResource(R.string.time), 7
-                ),
-                icon = ImageVector.vectorResource(id = R.drawable.time),
+                label = stringResource(R.string.time),
+                icon = Icons.Rounded.Schedule,
                 route = Screens.Time.route
             ),
             BottomNavigationItem(
-                label = Utils.shortenString(
-                    stringResource(R.string.alarms), 7
-                ),
-                icon = ImageVector.vectorResource(id = R.drawable.ic_alarm_black_24dp),
+                label = stringResource(R.string.alarms),
+                icon = Icons.Rounded.Alarm,
                 route = Screens.Alarms.route,
             ),
         )
@@ -38,30 +36,23 @@ data class BottomNavigationItem(
         if (watchFeatureManager.isFeatureSupported("actions.reminders")) {
             baseItems.add(
                 BottomNavigationItem(
-                    label = Utils.shortenString(
-                        stringResource(R.string.events), 7
-                    ),
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_event_black_24dp),
+                    label = stringResource(R.string.events),
+                    icon = Icons.AutoMirrored.Rounded.EventNote,
                     route = Screens.Events.route
                 )
             )
         }
 
-        // Add remaining items
         baseItems.addAll(
             listOf(
                 BottomNavigationItem(
-                    label = Utils.shortenString(
-                        stringResource(R.string.actions), 7
-                    ),
-                    icon = ImageVector.vectorResource(id = R.drawable.generic_action_item),
+                    label = stringResource(R.string.actions),
+                    icon = Icons.Rounded.Bolt,
                     route = Screens.Actions.route
                 ),
                 BottomNavigationItem(
-                    label = Utils.shortenString(
-                        stringResource(R.string.settings), 7
-                    ),
-                    icon = ImageVector.vectorResource(id = R.drawable.ic_settings),
+                    label = stringResource(R.string.settings),
+                    icon = Icons.Rounded.Tune,
                     route = Screens.Settings.route
                 )
             )

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
+import org.avmedia.gshockGoogleSync.core.ui.SnackbarController
 import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
 import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
@@ -36,6 +37,9 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject
     lateinit var watchFeatureManager: IWatchFeatureManager
+
+    @Inject
+    lateinit var snackbarController: SnackbarController
 
     private val application: GShockApplication
         get() = applicationContext as GShockApplication
@@ -102,7 +106,7 @@ class MainActivity : ComponentActivity() {
                                     // you can pass 'PaddingValues(0.dp)' or ignore it inside the
                                     // AppContainer.
                                     application.AppContainer(contentPadding)
-                                    PopupMessageReceiver()
+                                    PopupMessageReceiver(snackbarController = snackbarController)
                                 }
                             }
                         }

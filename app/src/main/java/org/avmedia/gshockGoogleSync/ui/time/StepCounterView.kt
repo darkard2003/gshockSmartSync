@@ -25,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +44,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
-import AppTextLink
+import org.avmedia.gshockGoogleSync.ui.common.SegmentedOptionRow
 import org.avmedia.gshockGoogleSync.ui.common.ValueSelectionDialog
 import java.util.Calendar
 import java.util.Locale
@@ -56,11 +54,11 @@ import kotlin.math.roundToInt
 
 @Composable
 fun StepCounterView(
+    state: TimeState,
+    onAction: (TimeAction) -> Unit,
     modifier: Modifier = Modifier,
-    timeViewModel: TimeViewModel = hiltViewModel()
 ) {
-    val state by timeViewModel.state.collectAsState()
-    var expanded by remember { mutableStateOf(false) }
+    var showWeightDialog by remember { mutableStateOf(false) }
 
     AppCard(
         modifier = modifier.fillMaxWidth()
@@ -68,55 +66,37 @@ fun StepCounterView(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppTextLarge(
-                    text = stringResource(id = R.string.steps),
+                Text(
+                    text = stringResource(id = R.string.steps).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
 
                 Text(
                     text = stringResource(id = R.string.clear_history),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .clickable { timeViewModel.onAction(TimeAction.ClearStepHistory) }
+                        .clickable { onAction(TimeAction.ClearStepHistory) }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
-
-                Box {
-                    Row(
-                        modifier = Modifier
-                            .clickable { expanded = true }
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(text = state.selectedStepDataOption.name)
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                    }
-
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        StepDataOption.entries.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.name) },
-                                onClick = {
-                                    timeViewModel.onAction(TimeAction.SetStepDataOption(option))
-                                    expanded = false
-                                }
-                            )
-                        }
-                    }
-                }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            SegmentedOptionRow(
+                options = listOf("Today", "Hourly", "Daily"),
+                selectedIndex = StepDataOption.entries.indexOf(state.selectedStepDataOption),
+                onOptionSelected = { index ->
+                    onAction(TimeAction.SetStepDataOption(StepDataOption.entries[index]))
+                },
+            )
 
             when (state.selectedStepDataOption) {
                 StepDataOption.TODAY -> {
@@ -152,7 +132,7 @@ fun StepCounterView(
                                     if (newValue in 9800..10200) {
                                         newValue = 10000
                                     }
-                                    timeViewModel.onAction(TimeAction.SetStepGoal(newValue)) 
+                                    onAction(TimeAction.SetStepGoal(newValue)) 
                                 },
                                 valueRange = 0f..12000f,
                                 modifier = Modifier.fillMaxWidth()
@@ -167,13 +147,10 @@ fun StepCounterView(
                             )
 
                             val displayWeight = if (isImperial) (state.weight * 2.20462f / 10f).roundToInt() else (state.weight / 10f).roundToInt()
-                            var showWeightDialog by remember { mutableStateOf(false) }
 
-                            AppTextLink(
-                                text = "$displayWeight",
-                                modifier = Modifier
-                                    .clickable { showWeightDialog = true }
-                                    .padding(vertical = 4.dp)
+                            org.avmedia.gshockGoogleSync.ui.common.ValueChip(
+                                text = "$displayWeight $weightUnit",
+                                onClick = { showWeightDialog = true },
                             )
 
                             if (showWeightDialog) {
@@ -184,7 +161,7 @@ fun StepCounterView(
                                     onDismiss = { showWeightDialog = false },
                                     onConfirm = { newValue ->
                                         val weight100g = if (isImperial) (newValue / 2.20462f * 10f).roundToInt() else newValue * 10
-                                        timeViewModel.onAction(TimeAction.SetWeight(weight100g))
+                                        onAction(TimeAction.SetWeight(weight100g))
                                         showWeightDialog = false
                                     },
                                     title = stringResource(id = R.string.your_weight),

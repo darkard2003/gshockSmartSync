@@ -1,7 +1,6 @@
 package org.avmedia.gshockGoogleSync.ui.common
 
 import android.text.Html
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
@@ -10,6 +9,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,8 +26,8 @@ import org.avmedia.gshockGoogleSync.R
 fun InfoButton(
     infoText: String,
     modifier: Modifier = Modifier,
-    iconSize: Dp = 32.dp,
-    iconTint: Color = MaterialTheme.colorScheme.primary,
+    iconSize: Dp = 20.dp,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     dialogTitle: String = stringResource(id = R.string.info),
     confirmButtonText: String = stringResource(id = R.string.ok),
     htmlMode: Int = Html.FROM_HTML_MODE_LEGACY
@@ -35,32 +35,39 @@ fun InfoButton(
     var showDialog by remember { mutableStateOf(false) }
 
     IconButton(
-        onClick = { showDialog = !showDialog },
-        modifier = modifier.size(iconSize)
+        onClick = { showDialog = true },
+        modifier = modifier.size(36.dp)
     ) {
         Icon(
             imageVector = Icons.Outlined.Info,
             contentDescription = "Info Icon",
             tint = iconTint,
-            modifier = Modifier
-                .size(iconSize)
-                .clickable { showDialog = true }
+            modifier = Modifier.size(iconSize)
         )
+    }
 
-        if (showDialog) {
-            AlertDialog(
-                onDismissRequest = { showDialog = false },
-                confirmButton = {
-                    Text(
-                        text = confirmButtonText,
-                        modifier = Modifier.clickable { showDialog = false }
-                    )
-                },
-                title = { Text(text = dialogTitle) },
-                text = {
-                    Text(text = Html.fromHtml(infoText, htmlMode).toString())
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            shape = MaterialTheme.shapes.large,
+            title = {
+                Text(
+                    text = dialogTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+            },
+            text = {
+                Text(
+                    text = Html.fromHtml(infoText, htmlMode).toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(text = confirmButtonText)
                 }
-            )
-        }
+            }
+        )
     }
 }

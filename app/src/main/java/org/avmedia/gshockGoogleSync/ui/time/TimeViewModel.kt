@@ -1,43 +1,47 @@
 package org.avmedia.gshockGoogleSync.ui.time
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.core.events.WatchEventBus
+import org.avmedia.gshockGoogleSync.core.ui.UiEffect
+import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
 import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.ScratchpadSteps
 import org.avmedia.gshockGoogleSync.scratchpad.TimeSettingsStorage
-import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
+import org.avmedia.gshockGoogleSync.ui.actions.ActionContainer
 import org.avmedia.gshockGoogleSync.ui.actions.WatchTimeUpdater
 import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
+import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
 import org.avmedia.gshockGoogleSync.voice.VoiceCommandManager
 import org.avmedia.gshockGoogleSync.voice.VoiceDispatcher
 import org.avmedia.gshockGoogleSync.voice.VoiceSpeechFeedback
-import org.avmedia.gshockGoogleSync.utils.subscribeToProgressEvents
-import org.avmedia.gshockapi.ProgressEvents
-import org.avmedia.gshockapi.model.StepCounterData
 import org.avmedia.gshockapi.WatchInfo
+import org.avmedia.gshockapi.model.StepCounterData
 import javax.inject.Inject
 import kotlin.random.Random
-
-import org.avmedia.gshockGoogleSync.ui.actions.ActionContainer
 
 enum class StepDataOption {
     TODAY, HOURLY, DAILY
 }
 
+@Immutable
 data class TimeState(
     val timer: Int = 0,
     val homeTime: String = "",
@@ -55,7 +59,14 @@ data class TimeState(
     val isListening: Boolean = false,
     val isVoiceCommandSupported: Boolean = false,
     val isVoiceVerbose: Boolean = true,
-)
+    val isLoading: Boolean = true,
+    val isSendingTime: Boolean = false,
+    val isSendingTimer: Boolean = false,
+    val isClearingSteps: Boolean = false,
+) {
+    val isBusy: Boolean
+        get() = isLoading || isSendingTime || isSendingTimer || isClearingSteps
+}
 
 sealed interface TimeAction {
     data class SetTimer(val hours: Int, val minutes: Int, val seconds: Int) : TimeAction
@@ -71,10 +82,6 @@ sealed interface TimeAction {
     data object StartVoiceCommand : TimeAction
 }
 
-sealed class UiEvent {
-    data class ShowSnackbar(val message: String) : UiEvent()
-}
-
 @HiltViewModel
 class TimeViewModel @Inject constructor(
     private val api: GShockRepository,
@@ -86,43 +93,39 @@ class TimeViewModel @Inject constructor(
     private val voiceDispatcher: VoiceDispatcher,
     private val voiceSpeechFeedback: VoiceSpeechFeedback,
     private val actionContainer: ActionContainer,
+    private val watchEventBus: WatchEventBus,
     @param:ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TimeState())
     val state = _state.asStateFlow()
 
-    private val _uiEvents = MutableSharedFlow<UiEvent>()
-    val uiEvents: SharedFlow<UiEvent> = _uiEvents.asSharedFlow()
+    private val _effects = Channel<UiEffect>(Channel.BUFFERED)
+    val effects: Flow<UiEffect> = _effects.receiveAsFlow()
 
-    private var eventSubscriptionName: String? = null
     private var saveJob: Job? = null
     private var stepPollJob: Job? = null
+    private var refreshSeq: Int = 0
+    private var lastSelfTimerSendAtMs: Long = 0L
 
     init {
         refreshState()
-        setupEventSubscription()
+        observeEvents()
 
         if (WatchInfo.hasStepCounter || WatchInfo.hasStepCounterMock) {
             startStepCounterPolling()
         }
     }
 
-    private fun setupEventSubscription() {
-        // ProgressEvents silently drops a second subscription registered under a
-        // name it has already seen - which "TimeViewModel" was, the moment this
-        // ViewModel is ever recreated. A unique name per instance guarantees
-        // this instance's subscription actually registers - without this, the
-        // retry logic below never even runs, because the event never arrives.
-        eventSubscriptionName = subscribeToProgressEvents(
-            "TimeViewModel",
-            arrayOf(
-                org.avmedia.gshockapi.EventAction("TimerUpdated") {
-                viewModelScope.launch {
-                    refreshTimerAfterExternalWrite()
-                }
+    private fun observeEvents() {
+        watchEventBus.observe("TimerUpdated")
+            .onEach {
+                val recentlySent = _state.value.isSendingTimer ||
+                    (System.currentTimeMillis() - lastSelfTimerSendAtMs) < 1_000L
+                if (recentlySent) return@onEach
+                refreshTimerAfterExternalWrite()
             }
-        ))
+            .launchIn(viewModelScope)
     }
 
     private suspend fun refreshTimerAfterExternalWrite(
@@ -143,30 +146,52 @@ class TimeViewModel @Inject constructor(
     fun onAction(action: TimeAction) {
         when (action) {
             is TimeAction.SetTimer -> {
-                _state.value = _state.value.copy(
-                    timer = (action.hours * 3600) + (action.minutes * 60) + action.seconds
-                )
+                _state.update {
+                    it.copy(timer = (action.hours * 3600) + (action.minutes * 60) + action.seconds)
+                }
             }
 
             is TimeAction.UpdateTimer -> {
+                if (_state.value.isSendingTimer) return
                 viewModelScope.launch {
-                    val setTimerAction =
-                        actionContainer.getAction(ActionContainer.SetTimerAction::class.java)
-                    if (setTimerAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
-                        setTimerAction.runWithTimer(appContext, action.timeMs)
+                    val startMs = System.currentTimeMillis()
+                    lastSelfTimerSendAtMs = startMs
+                    _state.update { it.copy(isSendingTimer = true) }
+                    try {
+                        val setTimerAction =
+                            actionContainer.getAction(ActionContainer.SetTimerAction::class.java)
+                        if (setTimerAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
+                            setTimerAction.runWithTimer(appContext, action.timeMs)
+                        }
+                        ensureMinBusyDuration(startMs, 750L)
+                    } finally {
+                        lastSelfTimerSendAtMs = System.currentTimeMillis()
+                        _state.update { it.copy(isSendingTimer = false) }
                     }
                 }
             }
 
             TimeAction.SendTimeToWatch -> {
+                if (_state.value.isSendingTime) return
                 viewModelScope.launch {
-                    runCatching {
-                        AppSnackbar(appContext.getString(R.string.sending_time_to_watch))
-                        watchTimeUpdater.updateTime()
-                        AppSnackbar(appContext.getString(R.string.time_set))
-                        refreshState()
-                    }.onFailure { e ->
-                        AppSnackbar(e.message ?: "Api Error")
+                    val startMs = System.currentTimeMillis()
+                    _state.update { it.copy(isSendingTime = true) }
+                    try {
+                        runCatching {
+                            _effects.trySend(
+                                UiEffect.ShowSnackbar(appContext.getString(R.string.sending_time_to_watch))
+                            )
+                            watchTimeUpdater.updateTime()
+                            _effects.trySend(
+                                UiEffect.ShowSnackbar(appContext.getString(R.string.time_set))
+                            )
+                            refreshState()
+                        }.onFailure { e ->
+                            _effects.trySend(UiEffect.ShowSnackbar(e.message ?: "Api Error"))
+                        }
+                        ensureMinBusyDuration(startMs, 500L)
+                    } finally {
+                        _state.update { it.copy(isSendingTime = false) }
                     }
                 }
             }
@@ -174,17 +199,14 @@ class TimeViewModel @Inject constructor(
             TimeAction.RefreshState -> refreshState()
 
             is TimeAction.SetStepDataOption -> {
-                _state.value = _state.value.copy(
-                    selectedStepDataOption = action.option
-                )
+                _state.update { it.copy(selectedStepDataOption = action.option) }
             }
 
             is TimeAction.SetTimeZoneOption -> {
                 val offset = calculateOffset(action.option)
-                _state.value = _state.value.copy(
-                    timeZoneOption = action.option,
-                    timeOffset = offset
-                )
+                _state.update {
+                    it.copy(timeZoneOption = action.option, timeOffset = offset)
+                }
                 timeSettingsStorage.setTimeZoneOption(action.option)
 
                 saveJob?.cancel()
@@ -196,28 +218,27 @@ class TimeViewModel @Inject constructor(
             }
 
             is TimeAction.SetVoiceVerbose -> {
-                _state.value = _state.value.copy(isVoiceVerbose = action.enabled)
+                _state.update { it.copy(isVoiceVerbose = action.enabled) }
                 viewModelScope.launch {
-                    org.avmedia.gshockGoogleSync.utils.LocalDataStorage.setVoiceVerbose(appContext, action.enabled)
+                    LocalDataStorage.setVoiceVerbose(appContext, action.enabled)
                 }
             }
 
             TimeAction.StartVoiceCommand -> {
                 if (voiceCommandManager.isRecognitionAvailable()) {
-                    _state.value = _state.value.copy(isListening = true)
+                    _state.update { it.copy(isListening = true) }
 
                     val startListening = {
                         viewModelScope.launch {
-                            // Give a small grace period for the audio system to switch from TTS to Mic
                             delay(100)
                             voiceCommandManager.startListening(
                                 onResult = { text ->
-                                    _state.value = _state.value.copy(isListening = false)
+                                    _state.update { it.copy(isListening = false) }
                                     voiceDispatcher.dispatch(text)
                                 },
                                 onError = { error ->
-                                    _state.value = _state.value.copy(isListening = false)
-                                    AppSnackbar(error)
+                                    _state.update { it.copy(isListening = false) }
+                                    _effects.trySend(UiEffect.ShowSnackbar(error))
                                 }
                             )
                         }
@@ -231,12 +252,14 @@ class TimeViewModel @Inject constructor(
                         startListening()
                     }
                 } else {
-                    AppSnackbar(appContext.getString(R.string.voice_recognition_unavailable))
+                    _effects.trySend(
+                        UiEffect.ShowSnackbar(appContext.getString(R.string.voice_recognition_unavailable))
+                    )
                 }
             }
 
             is TimeAction.SetStepGoal -> {
-                _state.value = _state.value.copy(stepGoal = action.goal)
+                _state.update { it.copy(stepGoal = action.goal) }
                 viewModelScope.launch {
                     scratchpadSteps.setStepGoal(action.goal)
                     scratchpadSteps.save()
@@ -245,11 +268,13 @@ class TimeViewModel @Inject constructor(
 
             is TimeAction.SetWeight -> {
                 val (distanceKm, calories) = calculateMetrics(_state.value.stepCounterData, action.weight)
-                _state.value = _state.value.copy(
-                    weight = action.weight,
-                    distanceKm = distanceKm,
-                    calories = calories
-                )
+                _state.update {
+                    it.copy(
+                        weight = action.weight,
+                        distanceKm = distanceKm,
+                        calories = calories
+                    )
+                }
                 viewModelScope.launch {
                     scratchpadSteps.setWeight(action.weight)
                     scratchpadSteps.save()
@@ -257,25 +282,35 @@ class TimeViewModel @Inject constructor(
             }
 
             TimeAction.ClearStepHistory -> {
+                if (_state.value.isClearingSteps) return
                 viewModelScope.launch {
-                    val clearAction =
-                        actionContainer.getAction(ActionContainer.ClearStepHistoryAction::class.java)
-                    if (!clearAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
-                        return@launch
-                    }
+                    val startMs = System.currentTimeMillis()
+                    _state.update { it.copy(isClearingSteps = true) }
+                    try {
+                        val clearAction =
+                            actionContainer.getAction(ActionContainer.ClearStepHistoryAction::class.java)
+                        if (!clearAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
+                            return@launch
+                        }
 
-                    clearAction.runAndGetFreshData()
-                        .onSuccess { stepData ->
-                            val (distanceKm, calories) = calculateMetrics(stepData, _state.value.weight)
-                            _state.value = _state.value.copy(
-                                stepCounterData = stepData,
-                                distanceKm = distanceKm,
-                                calories = calories
-                            )
-                        }
-                        .onFailure { e ->
-                            AppSnackbar(e.message ?: "Api Error")
-                        }
+                        clearAction.runAndGetFreshData()
+                            .onSuccess { stepData ->
+                                val (distanceKm, calories) = calculateMetrics(stepData, _state.value.weight)
+                                _state.update {
+                                    it.copy(
+                                        stepCounterData = stepData,
+                                        distanceKm = distanceKm,
+                                        calories = calories
+                                    )
+                                }
+                            }
+                            .onFailure { e ->
+                                _effects.trySend(UiEffect.ShowSnackbar(e.message ?: "Api Error"))
+                            }
+                        ensureMinBusyDuration(startMs, 500L)
+                    } finally {
+                        _state.update { it.copy(isClearingSteps = false) }
+                    }
                 }
             }
         }
@@ -284,15 +319,14 @@ class TimeViewModel @Inject constructor(
     private fun calculateMetrics(stepData: StepCounterData, weight100g: Int): Pair<Float, Float> {
         val strideM = 0.76f
         val steps = stepData.currentDaySteps ?: 0
-        
-        // Use distanceMeters from watch if available, otherwise estimate
+
         val dm = stepData.distanceMeters
         val distanceKm = if (dm != null && dm > 0) {
             dm.toFloat() / 1000f
         } else {
             (steps * strideM) / 1000f
         }
-        
+
         val weightKg = weight100g / 10f
         val calories = distanceKm * weightKg * 1.036f
         return Pair(distanceKm, calories)
@@ -302,7 +336,7 @@ class TimeViewModel @Inject constructor(
         stepPollJob?.cancel()
         stepPollJob = viewModelScope.launch {
             while (isActive) {
-                delay(3000) // 3 seconds interval
+                delay(3000)
                 if (watchFeatureManager.isFeatureSupported("time.step_counter")) {
                     runCatching {
                         val stepData = if (WatchInfo.hasStepCounterMock) {
@@ -310,7 +344,7 @@ class TimeViewModel @Inject constructor(
                         } else {
                             api.getStepCount()
                         }
-                        _state.value = _state.value.copy(stepCounterData = stepData)
+                        _state.update { it.copy(stepCounterData = stepData) }
                     }
                 }
             }
@@ -322,52 +356,66 @@ class TimeViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        eventSubscriptionName?.let { ProgressEvents.subscriber.stop(it) }
         stepPollJob?.cancel()
-        saveJob?.let {
-            saveJob?.cancel()
-            viewModelScope.launch {
-                timeSettingsStorage.save()
-            }
-        }
+        saveJob?.cancel()
+        super.onCleared()
     }
 
     private fun refreshState() {
+        val seq = ++refreshSeq
         viewModelScope.launch {
-            runCatching {
-                timeSettingsStorage.load()
-                val option = timeSettingsStorage.getTimeZoneOption()
-                val offset = calculateOffset(option)
+            _state.update { it.copy(isLoading = true) }
+            try {
+                runCatching {
+                    timeSettingsStorage.load()
+                    val option = timeSettingsStorage.getTimeZoneOption()
+                    val offset = calculateOffset(option)
 
-                val weight = scratchpadSteps.getWeight()
-                val stepCounterData = if (watchFeatureManager.isFeatureSupported("time.step_counter")) {
-                    if (WatchInfo.hasStepCounterMock) {
-                        generateMockStepData()
-                    } else {
-                        api.getStepCount()
+                    val weight = scratchpadSteps.getWeight()
+                    val stepCounterData = if (watchFeatureManager.isFeatureSupported("time.step_counter")) {
+                        if (WatchInfo.hasStepCounterMock) {
+                            generateMockStepData()
+                        } else {
+                            api.getStepCount()
+                        }
+                    } else StepCounterData.unavailable()
+
+                    val (distanceKm, calories) = calculateMetrics(stepCounterData, weight)
+
+                    val timer = api.getTimer()
+                    val homeTime = if (watchFeatureManager.isFeatureSupported("time.home_time")) api.getHomeTime() else ""
+                    val batteryLevel = api.getBatteryLevel()
+                    val temperature = api.getWatchTemperature()
+                    val watchName = api.getWatchName()
+                    val stepGoal = scratchpadSteps.getStepGoal()
+                    val isVoiceSupported = voiceCommandManager.isRecognitionAvailable()
+                    val isVoiceVerbose = LocalDataStorage.getVoiceVerbose(appContext)
+
+                    _state.update { current ->
+                        current.copy(
+                            timer = timer,
+                            homeTime = homeTime,
+                            batteryLevel = batteryLevel,
+                            temperature = temperature,
+                            watchName = watchName,
+                            timeZoneOption = option,
+                            timeOffset = offset,
+                            stepCounterData = stepCounterData,
+                            stepGoal = stepGoal,
+                            weight = weight,
+                            distanceKm = distanceKm,
+                            calories = calories,
+                            isVoiceCommandSupported = isVoiceSupported,
+                            isVoiceVerbose = isVoiceVerbose,
+                        )
                     }
-                } else StepCounterData.unavailable()
-
-                val (distanceKm, calories) = calculateMetrics(stepCounterData, weight)
-
-                _state.value = TimeState(
-                    timer = api.getTimer(),
-                    homeTime = if (watchFeatureManager.isFeatureSupported("time.home_time")) api.getHomeTime() else "",
-                    batteryLevel = api.getBatteryLevel(),
-                    temperature = api.getWatchTemperature(),
-                    watchName = api.getWatchName(),
-                    timeZoneOption = option,
-                    timeOffset = offset,
-                    stepCounterData = stepCounterData,
-                    stepGoal = scratchpadSteps.getStepGoal(),
-                    weight = weight,
-                    distanceKm = distanceKm,
-                    calories = calories,
-                    isVoiceCommandSupported = voiceCommandManager.isRecognitionAvailable(),
-                    isVoiceVerbose = org.avmedia.gshockGoogleSync.utils.LocalDataStorage.getVoiceVerbose(appContext)
-                )
-            }.onFailure {
-                AppSnackbar("Api Error")
+                }.onFailure {
+                    _effects.trySend(UiEffect.ShowSnackbar("Api Error"))
+                }
+            } finally {
+                if (seq == refreshSeq) {
+                    _state.update { it.copy(isLoading = false) }
+                }
             }
         }
     }
@@ -375,24 +423,16 @@ class TimeViewModel @Inject constructor(
     private fun generateMockStepData(): StepCounterData {
         val hourly = List(144) { index ->
             val hour = index / 6
-            if (hour in 7..22) {
-                Random.nextInt(20, 350)
-            } else {
-                0
-            }
+            if (hour in 7..22) Random.nextInt(20, 350) else 0
         }
-
-        val daily = List(14) {
-            Random.nextInt(4000, 12500)
-        }
-
+        val daily = List(14) { Random.nextInt(4000, 12500) }
         return StepCounterData(
             dayOfWeek = 6,
             month = 8,
             dayOfMonth = 15,
             hourlySteps = hourly,
             dailyHistory = daily,
-            currentDaySteps = Random.nextInt(8000, 9500) // Slight variation to show real-time changes if mocked
+            currentDaySteps = Random.nextInt(8000, 9500)
         )
     }
 }

@@ -6,81 +6,155 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.content.IntentSender
 import android.os.Build
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import org.avmedia.gshockGoogleSync.GShockApplication
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.core.events.WatchEventBus
 import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
 import org.avmedia.gshockGoogleSync.pairing.DeviceAssociationManager
 import org.avmedia.gshockGoogleSync.utils.CrashReportHelper
 import org.avmedia.gshockGoogleSync.utils.LocalDataStorage
-import org.avmedia.gshockGoogleSync.utils.Utils
-import org.avmedia.gshockapi.EventAction
 import org.avmedia.gshockapi.ICDPDelegate
-import org.avmedia.gshockapi.ProgressEvents
 import timber.log.Timber
+import javax.inject.Inject
+
+@Immutable
+data class PreConnectionUiState(
+    val watchName: String = "",
+    val triggerPairing: Boolean = false,
+    val pairedDevices: List<PreConnectionViewModel.DeviceItem> = emptyList(),
+    val showPreparing: Boolean = false,
+    val isConnecting: Boolean = false,
+    val isPairing: Boolean = false,
+)
+
+sealed interface PreConnectionIntent {
+    data class SelectDevice(val address: String, val name: String) : PreConnectionIntent
+    data class DisassociateDevice(val context: Context, val address: String) : PreConnectionIntent
+    data object HidePreparing : PreConnectionIntent
+    data object PairingTriggered : PreConnectionIntent
+    data class SetPairing(val isPairing: Boolean) : PreConnectionIntent
+    data object RefreshPairedDevices : PreConnectionIntent
+}
 
 @HiltViewModel
-class PreConnectionViewModel
-@Inject
-constructor(
+class PreConnectionViewModel @Inject constructor(
     private val api: GShockRepository,
-    @param:ApplicationContext private val appContext: Context
+    private val deviceAssociationManager: DeviceAssociationManager,
+    private val watchEventBus: WatchEventBus,
+    @param:ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
-    // Constants for internal state keys and strings
-    private companion object {
-        const val KEY_LAST_DEVICE_NAME = "LastDeviceName"
-        const val KEY_LAST_DEVICE_ADDRESS = "LastDeviceAddress"
-        const val EVENT_DEVICE_NAME = "DeviceName"
-        const val EVENT_DEVICE_ADDRESS = "DeviceAddress"
-        const val EVENT_NO_PAIRED = "NoPairedDevices"
-        const val PREFIX_CASIO = "CASIO"
-        const val METHOD_REMOVE_BOND = "removeBond"
+    companion object {
+        private const val KEY_LAST_DEVICE_NAME = "LastDeviceName"
+        private const val KEY_LAST_DEVICE_ADDRESS = "LastDeviceAddress"
+        private const val EVENT_DEVICE_NAME = "DeviceName"
+        private const val EVENT_DEVICE_ADDRESS = "DeviceAddress"
+        private const val EVENT_NO_PAIRED = "NoPairedDevices"
+        private const val PREFIX_CASIO = "CASIO"
+
+        internal fun formatDeviceNames(items: List<DeviceItem>): List<DeviceItem> {
+            val nameCount = mutableMapOf<String, Int>()
+            items.forEach { item ->
+                val baseName = item.name.removePrefix(PREFIX_CASIO).trim()
+                nameCount[baseName] = nameCount.getOrDefault(baseName, 0) + 1
+            }
+
+            val currentCount = mutableMapOf<String, Int>()
+            return items.map { item ->
+                val baseName = item.name.removePrefix(PREFIX_CASIO).trim()
+                val total = nameCount[baseName] ?: 1
+                val formattedName = if (total > 1) {
+                    val index = currentCount.getOrDefault(baseName, 0) + 1
+                    currentCount[baseName] = index
+                    "$baseName-$index"
+                } else {
+                    baseName
+                }
+                item.copy(name = formattedName)
+            }
+        }
     }
 
-    private val noWatchString = appContext.getString(R.string.no_watch)
-    private val _watchName = MutableStateFlow(noWatchString)
-    val watchName: StateFlow<String> = _watchName
-
-    private val _triggerPairing = MutableStateFlow(false)
-    val triggerPairing: StateFlow<Boolean> = _triggerPairing
-
+    @Immutable
     data class DeviceItem(val name: String, val address: String, val isLastUsed: Boolean)
 
-    @Inject lateinit var deviceAssociationManager: DeviceAssociationManager
+    private val noWatchString = appContext.getString(R.string.no_watch)
 
-    private val _pairedDevices = MutableStateFlow<List<DeviceItem>>(emptyList())
-    val pairedDevices: StateFlow<List<DeviceItem>> = _pairedDevices
-
-    private val _showPreparing = MutableStateFlow(false)
-    val showPreparing: StateFlow<Boolean> = _showPreparing
+    private val _uiState = MutableStateFlow(PreConnectionUiState(watchName = noWatchString))
+    val uiState: StateFlow<PreConnectionUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val savedName = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_NAME, noWatchString) ?: noWatchString
-            _watchName.value = savedName
+            val savedName = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_NAME, noWatchString)
+                ?: noWatchString
+            _uiState.update { it.copy(watchName = savedName) }
             loadPairedDevices()
         }
-        createSubscription()
+        observeEvents()
     }
 
-    fun hidePreparing() {
-        _showPreparing.value = false
+    fun onIntent(intent: PreConnectionIntent) {
+        when (intent) {
+            is PreConnectionIntent.SelectDevice -> setDevice(intent.address, intent.name)
+            is PreConnectionIntent.DisassociateDevice -> disassociate(intent.context, intent.address)
+            PreConnectionIntent.HidePreparing -> _uiState.update { it.copy(showPreparing = false, isPairing = false) }
+            PreConnectionIntent.PairingTriggered -> _uiState.update { it.copy(triggerPairing = false) }
+            is PreConnectionIntent.SetPairing -> _uiState.update { it.copy(isPairing = intent.isPairing) }
+            PreConnectionIntent.RefreshPairedDevices -> loadPairedDevices()
+        }
     }
 
-    private fun showPreparingUi() {
-        _showPreparing.value = true
-    }
+    private fun observeEvents() {
+        watchEventBus.observe(
+            EVENT_DEVICE_NAME,
+            EVENT_DEVICE_ADDRESS,
+            EVENT_NO_PAIRED,
+            "ConnectionStarted",
+            "WatchInitializationCompleted",
+            "ConnectionFailed",
+            "Disconnect",
+            "ApiError",
+        )
+            .onEach { event ->
+                when (event.name) {
+                    EVENT_DEVICE_NAME -> {
+                        val deviceName = (event.payload as? String)
+                            ?.takeIf { it.isNotBlank() } ?: noWatchString
+                        _uiState.update { it.copy(watchName = deviceName) }
+                    }
 
-    private fun hidePreparingUi() {
-        _showPreparing.value = false
+                    EVENT_DEVICE_ADDRESS -> {
+                        val address = event.payload as? String
+                        if (!address.isNullOrBlank()) {
+                            LocalDataStorage.put(appContext, KEY_LAST_DEVICE_ADDRESS, address)
+                            loadPairedDevices()
+                        }
+                    }
+
+                    "ConnectionStarted" -> _uiState.update { it.copy(isConnecting = true) }
+
+                    "WatchInitializationCompleted",
+                    "ConnectionFailed",
+                    "Disconnect",
+                    "ApiError" -> _uiState.update { it.copy(isConnecting = false) }
+
+                    EVENT_NO_PAIRED -> {
+                        // Handle no devices if necessary
+                    }
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     fun associateWithUi(context: Context, delegate: ICDPDelegate) {
@@ -90,30 +164,39 @@ constructor(
                 return
             }
 
+            _uiState.update { it.copy(isPairing = true) }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                showPreparingUi()
+                _uiState.update { it.copy(showPreparing = true) }
             }
 
             associate(context, object : ICDPDelegate {
                 override fun onChooserReady(chooserLauncher: IntentSender) {
-                    hidePreparingUi()
+                    _uiState.update { it.copy(showPreparing = false, isPairing = false) }
                     delegate.onChooserReady(chooserLauncher)
                 }
 
                 override fun onError(error: String) {
-                    hidePreparingUi()
+                    _uiState.update { it.copy(showPreparing = false, isPairing = false) }
                     delegate.onError(error)
                 }
             })
         } catch (e: Exception) {
-            hidePreparingUi()
-            delegate.onError(appContext.getString(R.string.pairing_failed_generic, e.message ?: "Unknown error"))
+            _uiState.update { it.copy(showPreparing = false, isPairing = false) }
+            delegate.onError(
+                appContext.getString(R.string.pairing_failed_generic, e.message ?: "Unknown error")
+            )
         }
     }
 
-    fun loadPairedDevices() {
+    fun associate(context: Context, delegate: ICDPDelegate) {
+        api.associate(context, delegate)
+    }
+
+    private fun loadPairedDevices() {
         val associations = api.getAssociationsWithNames(appContext)
         val lastAddress = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_ADDRESS, "")
+        val lastDeviceName = LocalDataStorage.get(appContext, KEY_LAST_DEVICE_NAME, noWatchString)
+            ?.takeIf { it.isNotBlank() && it != noWatchString }
 
         val items = associations
             .distinctBy { it.address.lowercase() }
@@ -121,92 +204,35 @@ constructor(
                 val isLastUsed = association.address.equals(lastAddress, ignoreCase = true)
                 val name = association.name
 
-                if (!name.isNullOrBlank()) {
-                    DeviceItem(name, association.address, isLastUsed)
-                } else {
-                    val storedName = LocalDataStorage.getDeviceName(appContext, association.address)
-                    DeviceItem(storedName ?: noWatchString, association.address, isLastUsed)
+                val resolvedName = when {
+                    !name.isNullOrBlank() -> name
+                    else -> LocalDataStorage.getDeviceName(appContext, association.address)
+                        ?.takeIf { it.isNotBlank() }
+                        ?: if (isLastUsed && lastDeviceName != null) lastDeviceName else noWatchString
                 }
+                DeviceItem(resolvedName, association.address, isLastUsed)
             }
 
-        _pairedDevices.value = formatDeviceNames(items)
+        _uiState.update { it.copy(pairedDevices = formatDeviceNames(items)) }
     }
 
-    private fun formatDeviceNames(items: List<DeviceItem>): List<DeviceItem> {
-        val nameCount: MutableMap<String, Int> = mutableMapOf()
-        val result: MutableList<DeviceItem> = mutableListOf()
-
-        items.forEach { item ->
-            val baseName = item.name.removePrefix(PREFIX_CASIO).trim()
-            nameCount[baseName] = nameCount.getOrDefault(baseName, 0) + 1
-        }
-
-        val currentCount: MutableMap<String, Int> = mutableMapOf()
-        items.forEach { item ->
-            val baseName = item.name.removePrefix(PREFIX_CASIO).trim()
-            val total = nameCount[baseName] ?: 1
-            val formattedName = if (total > 1) {
-                val index = currentCount.getOrDefault(baseName, 0) + 1
-                currentCount[baseName] = index
-                "$baseName-$index"
-            } else {
-                baseName
-            }
-            result.add(item.copy(name = formattedName))
-        }
-        return result
-    }
-
-    private fun createSubscription() {
-        val eventActions = arrayOf(
-            EventAction(EVENT_DEVICE_NAME) {
-                val deviceName = (ProgressEvents.getPayload(EVENT_DEVICE_NAME) as? String)
-                    ?.takeIf { it.isNotBlank() } ?: noWatchString
-                _watchName.value = deviceName
-            },
-            EventAction(EVENT_DEVICE_ADDRESS) {
-                val address = ProgressEvents.getPayload(EVENT_DEVICE_ADDRESS) as? String
-                if (!address.isNullOrBlank()) {
-                    viewModelScope.launch {
-                        LocalDataStorage.put(appContext, KEY_LAST_DEVICE_ADDRESS, address)
-                        loadPairedDevices()
-                    }
-                }
-            },
-            EventAction(EVENT_NO_PAIRED) {
-                // Handle no devices if necessary
-            }
-        )
-        ProgressEvents.runEventActions(Utils.AppHashCode(), eventActions)
-    }
-
-    fun associate(context: Context, delegate: ICDPDelegate) {
-        api.associate(context, delegate)
-    }
-
-    fun setDevice(address: String, name: String) {
+    private fun setDevice(address: String, name: String) {
         viewModelScope.launch {
             try {
-                val logDetails: Map<String, String> = mapOf(
-                    "address" to address,
-                    "name" to name,
-                    "action" to "setting_device"
+                Timber.i(
+                    "Updating local storage: %s",
+                    mapOf("address" to address, "name" to name, "action" to "setting_device")
                 )
-                Timber.i("Updating local storage: $logDetails")
 
                 LocalDataStorage.put(appContext, KEY_LAST_DEVICE_ADDRESS, address)
                 LocalDataStorage.addDeviceAddress(appContext, address)
                 LocalDataStorage.put(appContext, KEY_LAST_DEVICE_NAME, name)
                 LocalDataStorage.setDeviceName(appContext, address, name)
 
-                _watchName.value = name
+                _uiState.update { it.copy(watchName = name) }
 
-                // Re-sync all associations so CDM presence observers and the BLE
-                // fallback scan are rebuilt for the full, current device list.
-                deviceAssociationManager?.syncAssociations()
-
+                deviceAssociationManager.syncAssociations()
                 loadPairedDevices()
-
                 CrashReportHelper.clearPairingCrashFlag(appContext)
             } catch (e: Exception) {
                 Timber.e(e, "Failed to set device")
@@ -215,48 +241,38 @@ constructor(
     }
 
     @SuppressLint("MissingPermission")
-    fun disassociate(context: Context, address: String) {
+    private fun disassociate(context: Context, address: String) {
         viewModelScope.launch {
             try {
-                // 1. Remove software association via API (clears CDM association)
                 api.disassociate(context, address)
                 LocalDataStorage.removeDeviceAddress(context, address)
 
-                // 2. Handle hardware bond safely (no reflection, version-aware)
+                @Suppress("DEPRECATION")
                 val adapter = BluetoothAdapter.getDefaultAdapter()
                 val device: BluetoothDevice? = adapter?.getRemoteDevice(address)
                 device?.let { btDevice ->
                     if (btDevice.bondState != BluetoothDevice.BOND_NONE) {
-                        Timber.i("Device $address bonded (state: ${btDevice.bondState}). CDM disassociate initiated unbond process.")
-                        // CDM disassociate often triggers bond removal automatically via broadcast
-                        // Monitor existing ACTION_BOND_STATE_CHANGED receiver for completion
+                        Timber.i(
+                            "Device $address bonded (state: ${btDevice.bondState}). CDM disassociate initiated unbond process."
+                        )
                     }
                 }
 
-                // 3. Clear last device if matching
                 val lastAddress = LocalDataStorage.get(context, KEY_LAST_DEVICE_ADDRESS, "")
                 if (address.equals(lastAddress, ignoreCase = true)) {
                     LocalDataStorage.put(context, KEY_LAST_DEVICE_ADDRESS, "")
                     LocalDataStorage.put(context, KEY_LAST_DEVICE_NAME, noWatchString)
-                    _watchName.value = noWatchString
+                    _uiState.update { it.copy(watchName = noWatchString) }
                 }
 
-                // Re-sync all associations so the BLE fallback scan and CDM presence
-                // observers are rebuilt without the removed device.
                 deviceAssociationManager.syncAssociations()
-
-                // Refresh UI and log
                 loadPairedDevices()
-                Timber.i("Device $address removed from app. Bond cleanup via CDM (user may need to forget in Settings if persists).")
-
+                Timber.i(
+                    "Device $address removed from app. Bond cleanup via CDM (user may need to forget in Settings if persists)."
+                )
             } catch (e: Exception) {
                 Timber.e(e, "Failed to disassociate device: $address")
             }
         }
     }
-
-    fun onPairingTriggered() {
-        _triggerPairing.value = false
-    }
-
 }

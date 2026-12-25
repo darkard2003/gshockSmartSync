@@ -1,85 +1,232 @@
 package org.avmedia.gshockGoogleSync.ui.time
 
-import AppText
-import androidx.compose.foundation.clickable
+import WatchTemperature
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeviceThermostat
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
-import org.avmedia.gshockGoogleSync.ui.common.AppCard
+import org.avmedia.gshockGoogleSync.theme.GShockTheme
+import org.avmedia.gshockGoogleSync.ui.common.AppHeroCard
 import org.avmedia.gshockGoogleSync.ui.common.InfoButton
+import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
+import org.avmedia.gshockGoogleSync.ui.common.formatWatchModelTitle
+import org.avmedia.gshockGoogleSync.ui.common.resolveWatchDrawable
 
 @Composable
 fun WatchNameView(
+    watchName: String,
+    homeTime: String,
+    batteryLevel: Int,
+    temperature: Int,
+    isVoiceCommandSupported: Boolean,
+    isVoiceVerbose: Boolean,
+    isListening: Boolean,
+    onSetVoiceVerbose: (Boolean) -> Unit,
+    onStartVoiceCommand: () -> Unit,
     modifier: Modifier = Modifier,
-    timeModel: TimeViewModel = hiltViewModel()
 ) {
-    val state by timeModel.state.collectAsState()
+    val watchFeatureManager = LocalWatchFeatureManager.current
+    val isHomeTimeSupported = watchFeatureManager.isCardSupported("home_time_card")
+    val isBatteryTempSupported = watchFeatureManager.isCardSupported("battery_temperature_card")
+    val isTempSupported = watchFeatureManager.isFeatureSupported("time.temperature")
+    val (brand, model) = formatWatchModelTitle(watchName)
 
-    AppCard(
-        modifier = modifier
-    ) {
-        Box(modifier = Modifier.fillMaxHeight()) {
-            WatchName(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth(),
-                text = state.watchName
-            )
-
-            if (state.isVoiceCommandSupported) {
-                AppCard(
+    AppHeroCard(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = resolveWatchDrawable(watchName)),
+                        contentDescription = watchName,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .padding(2.dp),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    if (brand.isNotEmpty()) {
+                        Text(
+                            text = brand,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 1.5.sp,
+                        )
+                    }
+                    Text(
+                        text = model.ifEmpty { "G-SHOCK" },
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(GShockTheme.semanticColors.connectedDot)
+                        )
+                        Text(
+                            text = "Connected",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (isVoiceCommandSupported) {
+                    VoiceCommandTrigger(
+                        isListening = isListening,
+                        onClick = onStartVoiceCommand,
+                    )
+                }
+            }
+
+            if (isVoiceCommandSupported) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        FilterChip(
+                            selected = isVoiceVerbose,
+                            onClick = { onSetVoiceVerbose(!isVoiceVerbose) },
+                            label = {
+                                Text(
+                                    text = if (isVoiceVerbose) "Voice feedback: On" else "Voice feedback: Off",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            },
+                        )
                         InfoButton(
                             infoText = stringResource(id = R.string.voice_command_info),
                             dialogTitle = stringResource(id = R.string.voice_command_info_title),
-                            iconSize = 20.dp,
-                            modifier = Modifier.padding(end = 4.dp)
+                            iconSize = 18.dp,
                         )
-                        Text(
-                            text = "Verbose",
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Switch(
-                            checked = state.isVoiceVerbose,
-                            onCheckedChange = { timeModel.onAction(TimeAction.SetVoiceVerbose(it)) },
-                            modifier = Modifier.scale(0.5f)
-                        )
-                        VoiceCommandTrigger(
-                            isListening = state.isListening,
-                            onClick = { timeModel.onAction(TimeAction.StartVoiceCommand) }
-                        )
+                    }
+                }
+            }
+
+            if (isBatteryTempSupported || isHomeTimeSupported) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (isBatteryTempSupported) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TelemetryPill(modifier = Modifier.weight(1f)) {
+                                Battery(batteryLevel = batteryLevel)
+                            }
+                            if (isTempSupported) {
+                                TelemetryPill(modifier = Modifier.weight(1f)) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeviceThermostat,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = if (temperature >= 40) GShockTheme.semanticColors.thermalAlert
+                                        else MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    WatchTemperature(
+                                        hasTemperature = true,
+                                        isNormalButtonPressed = true,
+                                        isConnected = true,
+                                        temperature = temperature,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (isHomeTimeSupported) {
+                        TelemetryPill(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Public,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(id = R.string.home_time),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            HomeTime(homeTime = homeTime)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            InfoButton(
+                                infoText = stringResource(id = R.string.info_home_time),
+                                iconSize = 16.dp,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -88,52 +235,75 @@ fun WatchNameView(
 }
 
 @Composable
-fun WatchName(
+private fun TelemetryPill(
     modifier: Modifier = Modifier,
-    text: String
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    AppText(
-        text = text.replace(Regex("(CASIO)"), "$1\n"),
-        // text = "Watch Connected",
-        fontSize = 48.sp,
-        textAlign = TextAlign.Center, // Center-aligns each line
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentWidth(Alignment.CenterHorizontally)
-    )
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        color = GShockTheme.semanticColors.telemetryChipContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = horizontalArrangement,
+            content = content,
+        )
+    }
 }
 
 @Composable
 fun VoiceCommandTrigger(
-    modifier: Modifier = Modifier,
     isListening: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .size(40.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+        modifier = modifier.size(48.dp),
+        contentAlignment = Alignment.Center,
     ) {
         if (isListening) {
             CircularProgressIndicator(
-                modifier = Modifier.size(32.dp),
-                strokeWidth = 2.dp,
-                color = MaterialTheme.colorScheme.error
+                modifier = Modifier.size(46.dp),
+                strokeWidth = 2.5.dp,
+                color = MaterialTheme.colorScheme.error,
             )
         }
-        Icon(
-            painter = painterResource(id = R.drawable.voice_assist),
-            contentDescription = "Voice Command",
-            modifier = Modifier.size(24.dp),
-            tint = if (isListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-        )
+        FilledTonalIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = if (isListening) MaterialTheme.colorScheme.errorContainer
+                else MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if (isListening) MaterialTheme.colorScheme.onErrorContainer
+                else MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+            modifier = Modifier.size(40.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Mic,
+                contentDescription = "Voice Command",
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 
 @Preview(showBackground = true)
 @Composable
 fun PreviewWatchName() {
-    WatchNameView(Modifier)
+    WatchNameView(
+        watchName = "CASIO GA-B2100",
+        homeTime = "CALCUTTA",
+        batteryLevel = 80,
+        temperature = 31,
+        isVoiceCommandSupported = true,
+        isVoiceVerbose = true,
+        isListening = false,
+        onSetVoiceVerbose = {},
+        onStartVoiceCommand = {},
+    )
 }
-

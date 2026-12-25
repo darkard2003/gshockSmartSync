@@ -1,30 +1,28 @@
 package org.avmedia.gshockGoogleSync.ui.alarms
 
 import AppSwitch
-import AppText
-import AppTextExtraLarge
 import android.content.Context
 import android.icu.text.SimpleDateFormat
 import android.text.format.DateFormat
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +31,7 @@ import androidx.compose.ui.window.Dialog
 import dagger.hilt.android.EntryPointAccessors
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.di.ApplicationContextEntryPoint
+import org.avmedia.gshockGoogleSync.theme.AlarmTimeTextStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.AppTimePicker
 import java.util.Date
@@ -43,15 +42,12 @@ import java.util.Locale
 fun AlarmItem(
     hours: Int = 12,
     minutes: Int = 0,
-    name : String? = null,
+    name: String? = null,
     isAlarmEnabled: Boolean = true,
     onToggleAlarm: (Boolean) -> Unit,
-    onTimeChanged: (Int, Int) -> Unit
+    onTimeChanged: (Int, Int) -> Unit,
 ) {
-    var isEnabled by remember { mutableStateOf(isAlarmEnabled) }
     var showTimePickerDialog by remember { mutableStateOf(false) }
-    var alarmHours by remember { mutableIntStateOf(hours) }
-    var alarmMinutes by remember { mutableIntStateOf(minutes) }
 
     val localContext = LocalContext.current.applicationContext
     val appContext = remember {
@@ -61,62 +57,76 @@ fun AlarmItem(
         ).getApplicationContext()
     }
 
+    val containerColor = if (isAlarmEnabled) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(0.dp),
+            .clickable { showTimePickerDialog = true },
+        containerColor = containerColor,
+        borderColor = if (isAlarmEnabled) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(end = 12.dp)
+                    .alpha(if (isAlarmEnabled) 1f else 0.6f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                AppTextExtraLarge(
-                    text = formatTime(alarmHours, alarmMinutes, appContext),
+                Text(
+                    text = formatTime(hours, minutes, appContext),
+                    style = AlarmTimeTextStyle,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .clickable { showTimePickerDialog = true },
                 )
-                Spacer(modifier = Modifier.width(8.dp))
                 val alarmName = if (name.isNullOrBlank()) stringResource(id = R.string.daily) else name
-                AppText(text = alarmName)            }
+                Text(
+                    text = alarmName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
             AppSwitch(
-                checked = isEnabled,
-                onCheckedChange = { checked ->
-                    isEnabled = checked
-                    onToggleAlarm(checked)
-                }
+                checked = isAlarmEnabled,
+                onCheckedChange = onToggleAlarm,
             )
         }
     }
 
     if (showTimePickerDialog) {
         Dialog(onDismissRequest = { showTimePickerDialog = false }) {
-            Box(
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(16.dp)
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
             ) {
                 AppTimePicker(
                     onConfirm = { state ->
-                        alarmHours = state.hour
-                        alarmMinutes = state.minute
-                        onTimeChanged(alarmHours, alarmMinutes)
+                        onTimeChanged(state.hour, state.minute)
                         showTimePickerDialog = false
                     },
                     onDismiss = { showTimePickerDialog = false },
-                    initialHour = alarmHours,
-                    initialMinute = alarmMinutes,
+                    initialHour = hours,
+                    initialMinute = minutes,
                 )
             }
         }
@@ -124,7 +134,6 @@ fun AlarmItem(
 }
 
 fun formatTime(hours: Int, minutes: Int, appContext: Context): String {
-
     fun from0to12(formattedTime: String): String {
         return if (formattedTime.startsWith("0")) {
             "12${formattedTime.substring(1)}"
@@ -137,11 +146,7 @@ fun formatTime(hours: Int, minutes: Int, appContext: Context): String {
     val dateObj: Date = sdf.parse("${hours}:${minutes}")
 
     val is24HourFormat = DateFormat.is24HourFormat(appContext)
-    val timeFormat = if (is24HourFormat) {
-        "H:mm"
-    } else {
-        "K:mm aa"
-    }
+    val timeFormat = if (is24HourFormat) "H:mm" else "K:mm aa"
 
     val time = SimpleDateFormat(timeFormat, Locale.getDefault()).format(dateObj)
     return if (timeFormat.contains("aa")) from0to12(time) else time

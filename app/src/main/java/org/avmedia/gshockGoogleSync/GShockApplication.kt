@@ -8,30 +8,26 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.avmedia.gshockGoogleSync.core.navigation.AppStateHolder
 import org.avmedia.gshockGoogleSync.data.repository.GShockRepository
 import org.avmedia.gshockGoogleSync.pairing.CompanionDevicePresenceMonitor
 import org.avmedia.gshockGoogleSync.pairing.DeviceAssociationManager
 import org.avmedia.gshockGoogleSync.services.DeviceManager
-import org.avmedia.gshockGoogleSync.ui.common.AppSnackbar
 import org.avmedia.gshockGoogleSync.ui.common.CrashLogDialog
 import org.avmedia.gshockGoogleSync.ui.others.CoverScreen
-import org.avmedia.gshockGoogleSync.ui.others.PreConnectionScreen
+import org.avmedia.gshockGoogleSync.ui.others.PreConnectionRoute
 import org.avmedia.gshockGoogleSync.ui.others.RunActionsScreen
 import org.avmedia.gshockGoogleSync.ui.others.RunFindPhoneScreen
 import org.avmedia.gshockGoogleSync.utils.ActivityProvider
 import org.avmedia.gshockGoogleSync.utils.CrashReportHelper
 import org.avmedia.gshockGoogleSync.ui.actions.ActionRunner
-import org.avmedia.gshockGoogleSync.utils.Utils
-import org.avmedia.gshockapi.EventAction
-import org.avmedia.gshockapi.ProgressEvents
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -45,12 +41,12 @@ enum class AppScreen {
 }
 
 @HiltAndroidApp
-class GShockApplication : Application(), IScreenManager {
-
-    var currentScreen by mutableStateOf(AppScreen.INITIAL)
-    var errorMessage by mutableStateOf<String?>(null)
+class GShockApplication : Application() {
 
     private lateinit var eventHandler: MainEventHandler
+
+    @Inject
+    lateinit var appStateHolder: AppStateHolder
 
     @Inject
     lateinit var deviceManager: DeviceManager
@@ -93,7 +89,11 @@ class GShockApplication : Application(), IScreenManager {
 
         ActivityProvider.initialize(this)
         eventHandler =
-            MainEventHandler(context = this, repository = repository, screenManager = this)
+            MainEventHandler(
+                context = this,
+                repository = repository,
+                screenManager = appStateHolder
+            )
         eventHandler.setupEventSubscription()
 
         // Registered here, not from a composable, so watch button presses still run when the
@@ -106,37 +106,10 @@ class GShockApplication : Application(), IScreenManager {
     }
 
 
-    // ScreenManager implementation
-    override fun showContentSelector(repository: GShockRepository) {
-        currentScreen = AppScreen.CONTENT_SELECTOR
-    }
-
-    override fun showRunActionsScreen() {
-        currentScreen = AppScreen.RUN_ACTIONS
-    }
-
-    private fun goToNavigationScreen() {
-        currentScreen = AppScreen.MAIN_NAVIGATION
-    }
-
-    override fun showPreConnectionScreen() {
-        currentScreen = AppScreen.PRE_CONNECTION
-    }
-
-    override fun showInitialScreen() {
-        currentScreen = AppScreen.INITIAL
-    }
-
-    override fun showError(message: String) {
-        errorMessage = message
-        currentScreen = AppScreen.ERROR
-        AppSnackbar(message)
-    }
-
     @Composable
     fun Run(contentPadding: PaddingValues) {
-        StartScreen(contentPadding) { PreConnectionScreen() }
-        LaunchedEffect(key1 = System.currentTimeMillis()) {
+        StartScreen(contentPadding) { PreConnectionRoute() }
+        LaunchedEffect(Unit) {
             deviceAssociationManager.checkPairedDevicesOrNotify()
         }
     }
@@ -157,14 +130,15 @@ class GShockApplication : Application(), IScreenManager {
 
     @Composable
     fun AppContainer(contentPadding: PaddingValues) {
+        val currentScreen by appStateHolder.currentScreen.collectAsState()
         when (currentScreen) {
             AppScreen.INITIAL -> Run(contentPadding)
-            AppScreen.PRE_CONNECTION -> StartScreen(contentPadding) { PreConnectionScreen() }
+            AppScreen.PRE_CONNECTION -> StartScreen(contentPadding) { PreConnectionRoute() }
             AppScreen.CONTENT_SELECTOR ->
                 StartScreen(contentPadding) {
                     ContentSelector(
                         repository = repository,
-                        onUnlocked = { goToNavigationScreen() }
+                        onUnlocked = { appStateHolder.goToNavigationScreen() }
                     )
                 }
 
@@ -175,9 +149,7 @@ class GShockApplication : Application(), IScreenManager {
 
             AppScreen.RUN_ACTIONS -> StartScreen(contentPadding) { RunActionsScreen() }
             AppScreen.ERROR -> {
-                // Keep showing previous screen or a default one, but show error snackbar
-                // Or show a specific error screen if needed
-                StartScreen(contentPadding) { PreConnectionScreen() }
+                StartScreen(contentPadding) { PreConnectionRoute() }
             }
         }
     }

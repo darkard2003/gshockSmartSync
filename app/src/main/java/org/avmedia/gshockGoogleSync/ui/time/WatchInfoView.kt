@@ -24,7 +24,12 @@ import org.avmedia.gshockGoogleSync.ui.common.InfoButton
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 
 @Composable
-fun WatchInfoView(modifier: Modifier) {
+fun WatchInfoView(
+    homeTime: String,
+    batteryLevel: Int,
+    temperature: Int,
+    modifier: Modifier = Modifier,
+) {
     val watchFeatureManager = LocalWatchFeatureManager.current
     val isHomeTimeSupported = watchFeatureManager.isCardSupported("home_time_card")
     val isBatteryTemperatureSupported = watchFeatureManager.isCardSupported("battery_temperature_card")
@@ -35,11 +40,14 @@ fun WatchInfoView(modifier: Modifier) {
     ) {
         if (isHomeTimeSupported) {
             WatchInfoCard1(
+                homeTime = homeTime,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
         if (isBatteryTemperatureSupported) {
             WatchInfoCard2(
+                batteryLevel = batteryLevel,
+                temperature = temperature,
                 modifier = Modifier.weight(1f).fillMaxHeight()
             )
         }
@@ -48,6 +56,7 @@ fun WatchInfoView(modifier: Modifier) {
 
 @Composable
 fun WatchInfoCard1(
+    homeTime: String,
     modifier: Modifier = Modifier,
 ) {
     AppCard(
@@ -75,6 +84,7 @@ fun WatchInfoCard1(
             }
 
             HomeTime(
+                homeTime = homeTime,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
         }
@@ -82,7 +92,11 @@ fun WatchInfoCard1(
 }
 
 @Composable
-fun WatchInfoCard2(modifier: Modifier = Modifier) {
+fun WatchInfoCard2(
+    batteryLevel: Int,
+    temperature: Int,
+    modifier: Modifier = Modifier,
+) {
     val watchFeatureManager = LocalWatchFeatureManager.current
 
     AppCard(
@@ -100,13 +114,14 @@ fun WatchInfoCard2(modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Battery()
+                Battery(batteryLevel = batteryLevel)
             }
 
             WatchTemperature(
                 hasTemperature = watchFeatureManager.isFeatureSupported("time.temperature"),
                 isNormalButtonPressed = true,
                 isConnected = true,
+                temperature = temperature,
             )
         }
     }
@@ -115,5 +130,5 @@ fun WatchInfoCard2(modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 fun PreviewWatchInfo() {
-    WatchInfoView(Modifier)
+    WatchInfoView(homeTime = "CALCUTTA", batteryLevel = 80, temperature = 31)
 }

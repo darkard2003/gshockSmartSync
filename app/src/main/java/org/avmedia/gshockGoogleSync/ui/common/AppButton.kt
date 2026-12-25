@@ -1,32 +1,98 @@
 package org.avmedia.gshockGoogleSync.ui.common
 
-import AppText
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+enum class AppButtonStyle {
+    Primary,
+    Tonal,
+    Outlined,
+}
 
 @Composable
 fun AppButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
+    style: AppButtonStyle = AppButtonStyle.Primary,
+    icon: ImageVector? = null,
 ) {
-    androidx.compose.material3.OutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        shape = androidx.compose.foundation.shape.CircleShape // Capsule shape
-    ) {
-        AppText(
-            text = text,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp,
-            textAlign = TextAlign.Center
+    val isInteractive = enabled && !isLoading
+    val buttonModifier = modifier.heightIn(min = 48.dp)
+    val shape = RoundedCornerShape(14.dp)
+    val contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+    val singleLineText = text.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+
+    val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = LocalContentColor.current,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        } else if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        Text(
+            text = singleLineText,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+
+    when (style) {
+        AppButtonStyle.Primary -> Button(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = isInteractive,
+            shape = shape,
+            contentPadding = contentPadding,
+            content = content,
+        )
+
+        AppButtonStyle.Tonal -> FilledTonalButton(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = isInteractive,
+            shape = shape,
+            contentPadding = contentPadding,
+            content = content,
+        )
+
+        AppButtonStyle.Outlined -> OutlinedButton(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = isInteractive,
+            shape = shape,
+            contentPadding = contentPadding,
+            content = content,
         )
     }
 }

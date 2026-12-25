@@ -1,188 +1,97 @@
-/*
- * Created by Ivo Zivkov (izivkov@gmail.com) on 2022-03-30, 12:06 a.m.
- * Copyright (c) 2022 . All rights reserved.
- * Last modified 2022-03-29, 6:14 p.m.
- */
-
-@file:Suppress("SameParameterValue", "SameParameterValue", "SameParameterValue")
-
 package org.avmedia.gshockGoogleSync.ui.time
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.RectF
-import android.graphics.drawable.PaintDrawable
-import android.util.AttributeSet
-import android.view.View
-import androidx.appcompat.content.res.AppCompatResources
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.createBitmap
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import org.avmedia.gshockGoogleSync.R
-import org.avmedia.gshockGoogleSync.ui.common.IWatchFeatureManager
+import org.avmedia.gshockGoogleSync.theme.GShockTheme
+import org.avmedia.gshockGoogleSync.theme.TelemetryValueTextStyle
 import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 
 @Composable
 fun Battery(
-    timeModel: TimeViewModel = hiltViewModel()
+    batteryLevel: Int,
+    modifier: Modifier = Modifier,
 ) {
-    val state by timeModel.state.collectAsState()
     val watchFeatureManager = LocalWatchFeatureManager.current
-    var result by remember { mutableIntStateOf(0) }
+    if (!watchFeatureManager.isFeatureSupported("time.battery")) return
 
-    LaunchedEffect(state.batteryLevel) {
-        result = state.batteryLevel
-    }
-
-    AndroidView(
-        modifier = Modifier
-            .width(20.dp)
-            .rotate(90f)
-            .wrapContentHeight(),
-        factory = { context ->
-            BatteryView(context).apply {
-                this.watchFeatureManager = watchFeatureManager
-            }
-        },
-        update = { batteryView ->
-            batteryView.setPercent(result)
-        }
+    val clamped = batteryLevel.coerceIn(0, 100)
+    val fraction by animateFloatAsState(
+        targetValue = clamped / 100f,
+        animationSpec = tween(durationMillis = 450),
+        label = "batteryFill",
     )
-}
 
-@Suppress("SameParameterValue")
-class BatteryView @JvmOverloads constructor(
-    context: Context,
-    attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0,
-) : View(context, attrs, defStyleAttr) {
-    var watchFeatureManager: IWatchFeatureManager? = null
-    private var radius: Float = 0f
-
-    // Top
-    private var topPaint =
-        PaintDrawable(ContextCompat.getColor(context, R.color.grey_500))
-
-    private var topRect = Rect()
-    private var topPaintWidthPercent = 50
-    private var topPaintHeightPercent = 8
-
-    // Border
-    private var borderPaint = Paint().apply {
-        color = ContextCompat.getColor(context, R.color.grey_500)
-        style = Paint.Style.STROKE
+    val semantic = GShockTheme.semanticColors
+    val fillColor = when {
+        clamped >= 50 -> semantic.batteryGood
+        clamped >= 20 -> semantic.batteryWarn
+        else -> semantic.batteryLow
     }
-    private var borderRect = RectF()
-    private var borderStrokeWidthPercent = 4
-    private var borderStroke: Float = 0f
+    val outlineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
 
-    private var percentRect = RectF()
-    private var percentRectTopMin = 0f
-    private var percent: Int = 0
-    private var percentageBitmap: Bitmap? = null
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Canvas(modifier = Modifier.size(width = 30.dp, height = 16.dp)) {
+            val stroke = 1.6.dp.toPx()
+            val capWidth = 2.6.dp.toPx()
+            val bodyWidth = size.width - capWidth - 2.dp.toPx()
+            val bodyHeight = size.height - stroke
+            val bodyTop = stroke / 2f
 
-    init {
-        percentageBitmap = getBitmap(R.drawable.stripes)
-    }
+            // Battery outline
+            drawRoundRect(
+                color = outlineColor,
+                topLeft = Offset(stroke / 2f, bodyTop),
+                size = Size(bodyWidth, bodyHeight),
+                cornerRadius = CornerRadius(3.5.dp.toPx(), 3.5.dp.toPx()),
+                style = Stroke(width = stroke),
+            )
 
-    @SuppressLint("DrawAllocation")
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val measureWidth = getDefaultSize(suggestedMinimumWidth, widthMeasureSpec)
-        val measureHeight = (measureWidth * 3f).toInt()
-        setMeasuredDimension(measureWidth, measureHeight)
+            // Positive terminal cap
+            val capHeight = bodyHeight * 0.45f
+            drawRoundRect(
+                color = outlineColor,
+                topLeft = Offset(bodyWidth + stroke + 1.dp.toPx(), (size.height - capHeight) / 2f),
+                size = Size(capWidth, capHeight),
+                cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+            )
 
-        radius = borderStroke / 2
-        borderStroke = (borderStrokeWidthPercent * measureWidth).toFloat() / 50
-
-        // Top
-        val topLeft = measureWidth * ((100 - topPaintWidthPercent) / 2) / 100
-        val topRight = measureWidth - topLeft
-        val topBottom = topPaintHeightPercent * measureHeight / 100
-        topRect = Rect(topLeft, 0, topRight, topBottom)
-
-        // Border
-        val borderLeft = borderStroke / 2
-        val borderTop = topBottom.toFloat() + borderStroke / 2
-        val borderRight = measureWidth - borderStroke / 2
-        val borderBottom = measureHeight - borderStroke / 2
-        borderRect = RectF(borderLeft, borderTop, borderRight, borderBottom)
-
-        // Progress
-        val progressLeft = borderStroke
-        percentRectTopMin = topBottom + borderStroke
-        val progressRight = measureWidth - borderStroke
-        val progressBottom = measureHeight - borderStroke
-        percentRect = RectF(progressLeft, percentRectTopMin, progressRight, progressBottom)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        if (watchFeatureManager?.isFeatureSupported("time.battery") == false) {
-            return
+            // Animated fill bar
+            val inset = stroke + 1.4.dp.toPx()
+            val maxFillWidth = (bodyWidth - inset * 1.4f).coerceAtLeast(0f)
+            val fillWidth = (maxFillWidth * fraction).coerceAtLeast(if (clamped > 0) 2.dp.toPx() else 0f)
+            if (fillWidth > 0f) {
+                drawRoundRect(
+                    color = fillColor,
+                    topLeft = Offset(inset, bodyTop + 1.6.dp.toPx()),
+                    size = Size(fillWidth, (bodyHeight - 3.2.dp.toPx()).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+                )
+            }
         }
 
-        drawTop(canvas)
-        drawBody(canvas)
-        drawProgress(canvas, percent)
-    }
-
-    private fun drawTop(canvas: Canvas) {
-        topPaint.bounds = topRect
-        topPaint.setCornerRadii(floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f))
-        topPaint.draw(canvas)
-    }
-
-    private fun drawBody(canvas: Canvas) {
-        borderPaint.strokeWidth = borderStroke
-        canvas.drawRoundRect(borderRect, radius, radius, borderPaint)
-    }
-
-    private fun drawProgress(canvas: Canvas, percent: Int) {
-        percentRect.top =
-            percentRectTopMin + (percentRect.bottom - percentRectTopMin) * (100 - percent) / 100
-
-        val pctRect =
-            RectF(percentRect.left, percentRect.top, percentRect.right, percentRect.bottom)
-        percentageBitmap?.let {
-            canvas.drawBitmap(it, null, pctRect, null)
-        }
-    }
-
-    @Suppress("SameParameterValue")
-    private fun getBitmap(
-        drawableId: Int,
-        desireWidth: Int? = null,
-        desireHeight: Int? = null
-    ): Bitmap? {
-        val drawable = AppCompatResources.getDrawable(context, drawableId) ?: return null
-        val bitmap = createBitmap(
-            desireWidth ?: drawable.intrinsicWidth,
-            desireHeight ?: drawable.intrinsicHeight
+        Text(
+            text = "$clamped%",
+            style = TelemetryValueTextStyle,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        val canvas = Canvas(bitmap)
-        drawable.setBounds(0, 0, canvas.width, canvas.height)
-        drawable.draw(canvas)
-        return bitmap
-    }
-
-    fun setPercent(percent: Int) {
-        this.percent = percent
-        invalidate()
     }
 }
