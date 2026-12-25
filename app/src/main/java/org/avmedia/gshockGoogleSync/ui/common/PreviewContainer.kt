@@ -22,6 +22,13 @@ class PreviewWatchFeatureManager(
 
     companion object {
         val DEFAULT_FEATURES = setOf(
+            "locale_card",
+            "operation_tone_card",
+            "light_card",
+            "power_saving_card",
+            "time_adjustment_card",
+            "home_time_card",
+            "battery_temperature_card",
             "locale.date_format",
             "locale.time_format",
             "locale.week_language",

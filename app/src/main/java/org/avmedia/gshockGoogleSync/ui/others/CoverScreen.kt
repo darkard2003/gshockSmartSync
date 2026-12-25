@@ -60,22 +60,46 @@ private fun UnlockText() {
     )
 }
 
+private class UnlockTonePlayer {
+    private val toneGen = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
+    fun play() {
+        toneGen.startTone(ToneGenerator.TONE_PROP_BEEP, 100)
+    }
+    fun release() {
+        toneGen.release()
+    }
+}
+
 @Composable
 fun CoverScreen(
     onUnlock: () -> Unit,
     isConnected: Boolean = true
 ) {
     val isPreview = LocalInspectionMode.current
-    val toneGen = remember(isPreview) {
-        if (isPreview) null else ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
+    val tonePlayer = remember(isPreview) {
+        if (isPreview) null else UnlockTonePlayer()
     }
 
-    DisposableEffect(toneGen) {
+    DisposableEffect(tonePlayer) {
         onDispose {
-            toneGen?.release()
+            tonePlayer?.release()
         }
     }
 
+    CoverContent(
+        onUnlock = {
+            tonePlayer?.play()
+            onUnlock()
+        },
+        isConnected = isConnected,
+    )
+}
+
+@Composable
+internal fun CoverContent(
+    onUnlock: () -> Unit,
+    isConnected: Boolean = true,
+) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -88,10 +112,7 @@ fun CoverScreen(
         ) {
             LongPressHandler(
                 onPressed = { },
-                onLongPress = {
-                    toneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 100)
-                    onUnlock()
-                }
+                onLongPress = onUnlock,
             ) {
                 UnlockText()
             }
@@ -118,7 +139,7 @@ fun CoverScreen(
 @Composable
 private fun CoverScreenPreview() {
     PreviewContainer {
-        CoverScreen(
+        CoverContent(
             onUnlock = {},
             isConnected = true,
         )

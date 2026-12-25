@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,12 +50,17 @@ fun AlarmItem(
 ) {
     var showTimePickerDialog by remember { mutableStateOf(false) }
 
-    val localContext = LocalContext.current.applicationContext
-    val appContext = remember {
-        EntryPointAccessors.fromApplication(
-            localContext,
-            ApplicationContextEntryPoint::class.java
-        ).getApplicationContext()
+    val isPreview = LocalInspectionMode.current
+    val context = LocalContext.current
+    val appContext = remember(isPreview, context) {
+        if (isPreview) {
+            context
+        } else {
+            EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                ApplicationContextEntryPoint::class.java
+            ).getApplicationContext()
+        }
     }
 
     val containerColor = if (isAlarmEnabled) {
