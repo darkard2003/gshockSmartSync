@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
@@ -112,7 +113,12 @@ internal fun AppLogContent(
                 items(shown, key = { it.id }) { s -> LogRow(s.line) }
             }
         }
-        ButtonsRow(buttons = listOf(ButtonData("Share", onShare), ButtonData("Clear", onClear, enabled = shown.isNotEmpty())))
+        ButtonsRow(
+            buttons = listOf(
+                ButtonData("Share", onShare),
+                ButtonData("Clear", onClear, enabled = shown.isNotEmpty(), style = AppButtonStyle.Tonal),
+            )
+        )
     }
 }
 

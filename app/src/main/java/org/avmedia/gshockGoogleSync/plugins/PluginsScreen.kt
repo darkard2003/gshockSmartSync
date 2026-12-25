@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.avmedia.gshockGoogleSync.ui.common.AppButton
+import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
 import org.avmedia.gshockGoogleSync.ui.common.HorizontalSeparator
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
@@ -177,13 +178,31 @@ internal fun PluginDetailsPage(
                 }
             }
             if (row.on && row.needsPermission) {
-                OutlinedButton(onClick = onGrant) { Text("Grant permissions") }
+                AppButton(
+                    text = "Grant permissions",
+                    onClick = onGrant,
+                    style = AppButtonStyle.Tonal,
+                )
             }
             AppCard(modifier = Modifier.fillMaxWidth()) { PluginDetailSections(PluginDetails.sections(row.plugin, worksWith)) }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                if (onOpenScreen != null) OutlinedButton(onClick = onOpenScreen, modifier = Modifier.padding(end = 8.dp)) { Text("Open") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (onOpenScreen != null) {
+                    AppButton(
+                        text = "Open",
+                        onClick = onOpenScreen,
+                        style = AppButtonStyle.Tonal,
+                    )
+                }
                 // Only while off: a running plugin would write its data again at once.
-                OutlinedButton(onClick = { confirm = true }, enabled = !row.on) { Text("Delete its data") }
+                AppButton(
+                    text = "Delete its data",
+                    onClick = { confirm = true },
+                    enabled = !row.on,
+                    style = AppButtonStyle.Outlined,
+                )
             }
             if (row.on) AppText(text = "Turn it off to delete its data.", fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             Spacer(modifier = Modifier.height(16.dp))

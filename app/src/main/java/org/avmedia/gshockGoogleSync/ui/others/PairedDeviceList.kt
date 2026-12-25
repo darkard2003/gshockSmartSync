@@ -57,10 +57,10 @@ fun PairedDeviceList(
     modifier: Modifier = Modifier,
 ) {
     if (devices.isEmpty()) return
-    AppCard(modifier = modifier.fillMaxHeight().testTag(PAIRED_DEVICES_TAG), padding = 0.dp) {
+    AppCard(modifier = modifier.testTag(PAIRED_DEVICES_TAG), padding = 0.dp) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),
         ) {
