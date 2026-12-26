@@ -105,7 +105,7 @@ internal fun EventsContent(
                 text = stringResource(id = R.string.events),
                 subtitle = when {
                     isSending -> stringResource(id = R.string.sending_reminders_to_watch)
-                    isLoading && events.isEmpty() ->
+                    isLoading ->
                         if (isManualMode) stringResource(id = R.string.syncing_watch_reminders)
                         else stringResource(id = R.string.loading_calendar_events)
                     else -> null

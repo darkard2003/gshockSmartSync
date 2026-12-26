@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.EventStorage
 import org.avmedia.gshockGoogleSync.ActionContainer
@@ -63,6 +65,7 @@ class EventViewModel @Inject constructor(
     private var loadEventsJob: Job? = null
     private var loadSeq: Int = 0
     private var lastSelfSendAtMs: Long = 0L
+    private var initialized: Boolean = false
 
     init {
         refreshState()
@@ -90,6 +93,7 @@ class EventViewModel @Inject constructor(
             runCatching {
                 eventStorage.load()
                 _isManualMode.value = eventStorage.isManualMode()
+                initialized = true
                 loadEvents()
             }.onFailure {
                 Timber.e(it, "Failed to refresh state")
@@ -102,7 +106,9 @@ class EventViewModel @Inject constructor(
 
     /** Re-reads the events, unless the user has edits that are not yet sent to the watch. */
     fun loadEventsUnlessModified() {
-        if (!sessionManager.isPendingSave(ComponentId.EVENTS)) loadEvents()
+        if (initialized && !_isLoading.value && !sessionManager.isPendingSave(ComponentId.EVENTS)) {
+            loadEvents()
+        }
     }
 
     /**
@@ -112,8 +118,12 @@ class EventViewModel @Inject constructor(
      */
     private fun keepEnabledFlags(fresh: List<Event>): List<Event> {
         val known = _events.value.associate { it.copy(enabled = false) to it.enabled }
+        var enabledCount = 0
         return fresh.map { event ->
-            known[event.copy(enabled = false)]?.let { event.copy(enabled = it) } ?: event
+            val desired = known[event.copy(enabled = false)] ?: event.enabled
+            val allowed = desired && enabledCount < EventsModel.MAX_REMINDERS
+            if (allowed) enabledCount++
+            if (event.enabled == allowed) event else event.copy(enabled = allowed)
         }
     }
 
@@ -149,8 +159,10 @@ class EventViewModel @Inject constructor(
                         EventsModel.refresh(ArrayList(loadedEvents))
                         changes.setBaseline(loadedEvents.toList(), loadedEvents)
                     } else {
-                        val loadedEvents = keepEnabledFlags(calendarEvents.getEventsFromCalendar())
-                            .take(EventsModel.MAX_REMINDERS)
+                        val freshCalendarEvents = withContext(Dispatchers.IO) {
+                            calendarEvents.getEventsFromCalendar()
+                        }
+                        val loadedEvents = keepEnabledFlags(freshCalendarEvents)
                         _events.value = loadedEvents
                         EventsModel.refresh(ArrayList(loadedEvents))
                         changes.setBaseline(loadedEvents.toList(), loadedEvents)
@@ -172,6 +184,7 @@ class EventViewModel @Inject constructor(
         if (enabled == _isManualMode.value) return
         viewModelScope.launch {
             _isManualMode.value = enabled
+            _events.value = emptyList()
             eventStorage.setManualMode(enabled)
             eventStorage.save()
             loadEvents()
