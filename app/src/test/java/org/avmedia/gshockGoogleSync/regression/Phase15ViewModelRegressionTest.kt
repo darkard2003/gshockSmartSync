@@ -47,6 +47,8 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Red-Green regression tests for Phase 1.5 ViewModel & timing fixes
@@ -129,7 +131,13 @@ class Phase15ViewModelRegressionTest {
                 appContext = appContext,
             ),
         )
-        advanceUntilIdle()
+        val initDeadline = System.currentTimeMillis() + 2_000L
+        while (System.currentTimeMillis() < initDeadline) {
+            testScheduler.runCurrent()
+            if (!vm.isLoading.value) break
+            Thread.sleep(15L)
+        }
+        assertFalse("Initial calendar load should complete", vm.isLoading.value)
 
         coVerify(exactly = 1) { calendarEvents.getEventsFromCalendar() }
         coVerify(exactly = 0) { eventStorage.save() }
@@ -139,6 +147,46 @@ class Phase15ViewModelRegressionTest {
 
         coVerify(exactly = 1) { calendarEvents.getEventsFromCalendar() }
         coVerify(exactly = 0) { eventStorage.save() }
+    }
+
+    @Test
+    fun eventViewModel_isLoadingRemainsTrueWhileCalendarQueryRunsOnIo() = runTest(testDispatcher) {
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val api = mockk<GShockRepository>(relaxed = true)
+        val calendarEvents = mockk<CalendarEvents>(relaxed = true) {
+            every { getEventsFromCalendar() } answers {
+                started.countDown()
+                release.await(2, TimeUnit.SECONDS)
+                arrayListOf()
+            }
+        }
+        val eventStorage = mockk<EventStorage>(relaxed = true) {
+            every { isManualMode() } returns false
+        }
+        val vm = track(
+            "eventsLoadingIo",
+            EventViewModel(
+                api = api,
+                calendarEvents = calendarEvents,
+                eventStorage = eventStorage,
+                actionContainer = mockk<ActionContainer>(relaxed = true),
+                sessionManager = SessionManager(api),
+                appContext = appContext,
+            ),
+        )
+        testScheduler.runCurrent()
+        assertTrue("Expected calendar query to start on Dispatchers.IO", started.await(2, TimeUnit.SECONDS))
+        assertTrue("Expected isLoading == true while calendar query is blocked on IO", vm.isLoading.value)
+
+        release.countDown()
+        val deadline = System.currentTimeMillis() + 2_000L
+        while (System.currentTimeMillis() < deadline) {
+            testScheduler.runCurrent()
+            if (!vm.isLoading.value) break
+            Thread.sleep(15L)
+        }
+        assertFalse("Expected isLoading == false after calendar query finishes", vm.isLoading.value)
     }
 
     @Test
