@@ -86,9 +86,9 @@ android {
             }
         }
         release {
-            signingConfig signingConfigs.release.storeFile != null
-                ? signingConfigs.release
-                : signingConfigs.debug
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
             optimization {
                 enable = true
             }
