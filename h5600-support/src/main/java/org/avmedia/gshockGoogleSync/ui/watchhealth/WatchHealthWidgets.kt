@@ -125,7 +125,7 @@ fun SwitchRowContent(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f)
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

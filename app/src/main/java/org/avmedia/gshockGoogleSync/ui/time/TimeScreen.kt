@@ -76,8 +76,9 @@ internal fun TimeContent(
             )
             SyncProgressBar(visible = state.isBusy)
 
+            val isWriting = state.isSendingTime || state.isSendingTimer
             BusyLockContainer(
-                locked = state.isBusy,
+                locked = isWriting,
                 modifier = Modifier.weight(1f),
             ) {
                 Column(
@@ -98,6 +99,7 @@ internal fun TimeContent(
                         onSetVoiceVerbose = { onAction(TimeAction.SetVoiceVerbose(it)) },
                         onStartVoiceCommand = { onAction(TimeAction.StartVoiceCommand) },
                         statusBadge = statusBadge,
+                        isFromStore = state.fromStore,
                     )
 
                     LocalTimeView(
@@ -105,7 +107,7 @@ internal fun TimeContent(
                         timeZoneOption = state.timeZoneOption,
                         onSetTimeZoneOption = { onAction(TimeAction.SetTimeZoneOption(it)) },
                         onSendTimeToWatch = { onAction(TimeAction.SendTimeToWatch) },
-                        enabled = !state.isBusy,
+                        enabled = !isWriting,
                         isSending = state.isSendingTime,
                     )
 

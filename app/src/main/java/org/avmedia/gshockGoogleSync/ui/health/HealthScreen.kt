@@ -105,7 +105,7 @@ internal fun HealthContent(
                 stringResource(id = R.string.health),
                 Modifier
             )
-            SyncProgressBar(visible = state.updating || state.lifeLogLoading)
+            SyncProgressBar(visible = !waitingForLifeLog && (state.updating || state.lifeLogLoading))
 
             if (waitingForLifeLog) {
                 Box(

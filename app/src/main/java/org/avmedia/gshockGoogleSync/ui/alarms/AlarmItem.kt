@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
@@ -72,6 +74,7 @@ fun AlarmItem(
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
             .clickable { showTimePickerDialog = true },
         containerColor = containerColor,
         borderColor = if (isAlarmEnabled) {
@@ -133,6 +136,7 @@ fun AlarmItem(
                     onDismiss = { showTimePickerDialog = false },
                     initialHour = hours,
                     initialMinute = minutes,
+                    backgroundColor = Color.Transparent,
                 )
             }
         }

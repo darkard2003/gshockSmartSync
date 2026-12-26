@@ -15,9 +15,6 @@ fun watchImageResId(watchName: String): Int = when {
     else -> R.drawable.gw_b5600
 }
 
-fun isAlwaysConnectedWatch(watchName: String): Boolean =
-    "H5600" in watchName || "ECB" in watchName || "OCW-S400" in watchName
-
 fun formatWatchModelTitle(watchName: String): Pair<String, String> {
     val trimmed = watchName.trim()
     if (trimmed.isEmpty()) return "" to ""

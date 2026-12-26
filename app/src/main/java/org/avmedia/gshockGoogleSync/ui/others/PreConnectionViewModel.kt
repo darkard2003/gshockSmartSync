@@ -135,6 +135,7 @@ constructor(
 
     fun hidePreparing() {
         _showPreparing.value = false
+        _isPairing.value = false
     }
 
     private fun showPreparingUi() {

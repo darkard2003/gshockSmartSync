@@ -50,7 +50,7 @@ fun WatchTemperatureContent(
     temperature: Int
 ) {
     val isInspection = LocalInspectionMode.current
-    var temperatureText by remember(temperature, isInspection) {
+    var temperatureText by remember(isInspection) {
         mutableStateOf(
             if (isInspection && hasTemperature && isConnected && isNormalButtonPressed) {
                 "$temperature°C"

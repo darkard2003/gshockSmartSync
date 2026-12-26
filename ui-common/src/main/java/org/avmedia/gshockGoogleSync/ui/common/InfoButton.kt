@@ -37,11 +37,11 @@ fun InfoButton(
 
     IconButton(
         onClick = { showDialog = true },
-        modifier = modifier.sizeIn(minWidth = 36.dp, minHeight = 36.dp)
+        modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
     ) {
         Icon(
             imageVector = Icons.Outlined.Info,
-            contentDescription = "Info Icon",
+            contentDescription = dialogTitle,
             tint = iconTint,
             modifier = Modifier.size(iconSize.coerceAtMost(24.dp))
         )

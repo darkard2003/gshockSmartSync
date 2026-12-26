@@ -1,6 +1,5 @@
 package org.avmedia.gshockGoogleSync.ui.common
 
-import AppText
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope

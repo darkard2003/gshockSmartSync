@@ -1,6 +1,9 @@
 package org.avmedia.gshockGoogleSync.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -21,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -104,12 +108,14 @@ fun IconTogglePill(
         BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
 
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(CircleShape)
             .toggleable(
                 value = checked,
+                interactionSource = interactionSource,
+                indication = null,
                 enabled = enabled,
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
@@ -119,7 +125,9 @@ fun IconTogglePill(
         Surface(
             modifier = Modifier
                 .size(width = 48.dp, height = 34.dp)
-                .alpha(if (enabled) 1f else 0.45f),
+                .alpha(if (enabled) 1f else 0.45f)
+                .clip(CircleShape)
+                .indication(interactionSource, LocalIndication.current),
             shape = CircleShape,
             color = containerColor,
             contentColor = contentColor,

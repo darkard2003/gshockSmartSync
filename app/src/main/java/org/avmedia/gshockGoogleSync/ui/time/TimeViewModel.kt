@@ -145,9 +145,9 @@ class TimeViewModel @Inject constructor(
 
             is TimeAction.UpdateTimer -> {
                 if (_state.value.isSendingTimer) return
+                _state.update { it.copy(isSendingTimer = true) }
                 viewModelScope.launch {
-                    val startMs = System.currentTimeMillis()
-                    _state.update { it.copy(isSendingTimer = true) }
+                    val startMs = org.avmedia.gshockGoogleSync.core.ui.monotonicNowMs()
                     try {
                         val setTimerAction =
                             actionContainer.getAction(ActionContainer.SetTimerAction::class.java)
@@ -171,7 +171,7 @@ class TimeViewModel @Inject constructor(
                 if (_state.value.isSendingTime) return
                 _state.update { it.copy(isSendingTime = true) }
                 viewModelScope.launch {
-                    val startMs = System.currentTimeMillis()
+                    val startMs = org.avmedia.gshockGoogleSync.core.ui.monotonicNowMs()
                     try {
                         runCatching {
                             watchTimeUpdater.updateTime()

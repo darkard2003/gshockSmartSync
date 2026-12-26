@@ -19,6 +19,7 @@ import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.scratchpad.EventStorage
 import org.avmedia.gshockGoogleSync.ActionContainer
 import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
+import org.avmedia.gshockGoogleSync.core.ui.monotonicNowMs
 import org.avmedia.gshockGoogleSync.session.ChangeTracker
 import org.avmedia.gshockGoogleSync.session.ComponentId
 import org.avmedia.gshockGoogleSync.session.SessionManager
@@ -92,6 +93,9 @@ class EventViewModel @Inject constructor(
                 loadEvents()
             }.onFailure {
                 Timber.e(it, "Failed to refresh state")
+                if (loadSeq == 0) {
+                    _isLoading.value = false
+                }
             }
         }
     }
@@ -165,6 +169,7 @@ class EventViewModel @Inject constructor(
     }
 
     fun toggleManualMode(enabled: Boolean) {
+        if (enabled == _isManualMode.value) return
         viewModelScope.launch {
             _isManualMode.value = enabled
             eventStorage.setManualMode(enabled)
@@ -235,8 +240,8 @@ class EventViewModel @Inject constructor(
             if (!setEventsAction.shouldRun(ActionContainer.RunEnvironment.DIRECT_INVOCATION)) {
                 return@launch
             }
-            val startMs = System.currentTimeMillis()
-            lastSelfSendAtMs = startMs
+            val startMs = monotonicNowMs()
+            lastSelfSendAtMs = System.currentTimeMillis()
             _isSending.value = true
             try {
                 // Disable the Send button right away; it is re-enabled below only if the send fails.

@@ -9,6 +9,7 @@ import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.text.SimpleDateFormat
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.avmedia.gshockGoogleSync.core.ui.ensureMinBusyDuration
+import org.avmedia.gshockGoogleSync.core.ui.monotonicNowMs
 import org.avmedia.gshockGoogleSync.di.GShockRepository
 import org.avmedia.gshockGoogleSync.ActionContainer
 import org.avmedia.gshockGoogleSync.session.ChangeTracker
@@ -83,8 +85,7 @@ constructor(
     val isSending: StateFlow<Boolean> = _isSending.asStateFlow()
 
     private var loadJob: Job? = null
-    private var loadSeq: Long = 0L
-    private var lastSelfSendAtMs: Long = 0L
+    private val loadSeq = AtomicLong(0L)
 
     init {
         initializeSettings()
@@ -114,12 +115,12 @@ constructor(
         eventSubscription = ProgressEvents.subscribe(
             arrayOf(
                 EventAction("SettingsUpdated") {
-                    if (_isSending.value || (System.currentTimeMillis() - lastSelfSendAtMs) < 1_000L) {
-                        Timber.d("Ignoring self-triggered SettingsUpdated event")
-                        return@EventAction
-                    }
                     val payload = ProgressEvents.getPayload("SettingsUpdated") as? Settings
-                    initializeSettings(payload, reason = "SettingsUpdated event")
+                    if (payload != null) {
+                        applyFreshSettings(payload, reason = "SettingsUpdated event")
+                    } else if (!_isSending.value) {
+                        initializeSettings(reason = "SettingsUpdated event")
+                    }
                 }
             ))
     }
@@ -139,32 +140,51 @@ constructor(
         updateSettingsAndMap(defaults)
     }
 
+    private fun applyFreshSettings(freshSettings: Settings, reason: String) {
+        Timber.i("Applying fresh settings quietly, reason=%s", reason)
+        val seq = loadSeq.incrementAndGet()
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            loadJob?.cancel()
+            loadJob = viewModelScope.launch(Dispatchers.Default) {
+                val settingsJson = Gson().toJsonTree(freshSettings).asJsonObject
+                val settingStr = Gson().toJson(settingsJson)
+                val parsed = fromJson(settingStr)
+                if (seq == loadSeq.get()) {
+                    updateSettingsAndMap(parsed)
+                    snapshot().let { changes.setBaseline(it, it) }
+                }
+            }
+        }
+    }
+
     private fun initializeSettings(freshSettings: Settings? = null, reason: String = "init") {
         Timber.i("Settings re-read from watch, reason=%s, fromPayload=%s", reason, freshSettings != null)
         // Preserve existing UI values while refreshing from the watch so nothing flashes back to defaults.
         seedMissingDefaults()
 
-        val seq = ++loadSeq
-        loadJob?.cancel()
-        _isLoading.value = true
+        val seq = loadSeq.incrementAndGet()
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            loadJob?.cancel()
+            _isLoading.value = true
 
-        loadJob = viewModelScope.launch(Dispatchers.Default) {
-            try {
-                val settings = freshSettings ?: runCatching { api.getSettings() }
-                    .onFailure { Timber.w(it, "Failed to read settings from watch") }
-                    .getOrNull() ?: return@launch
-                Timber.i("Settings from watch: autoLight=%s, lightDuration=%s", settings.autoLight, settings.lightDuration)
-                val settingsJson = Gson().toJsonTree(settings).asJsonObject
-                val settingStr = Gson().toJson(settingsJson)
-                val parsed = fromJson(settingStr)
-                if (seq == loadSeq) {
-                    updateSettingsAndMap(parsed)
-                    // The values were just re-read from the watch: this is the new baseline.
-                    snapshot().let { changes.setBaseline(it, it) }
-                }
-            } finally {
-                if (seq == loadSeq) {
-                    _isLoading.value = false
+            loadJob = viewModelScope.launch(Dispatchers.Default) {
+                try {
+                    val settings = freshSettings ?: runCatching { api.getSettings() }
+                        .onFailure { Timber.w(it, "Failed to read settings from watch") }
+                        .getOrNull() ?: return@launch
+                    Timber.i("Settings from watch: autoLight=%s, lightDuration=%s", settings.autoLight, settings.lightDuration)
+                    val settingsJson = Gson().toJsonTree(settings).asJsonObject
+                    val settingStr = Gson().toJson(settingsJson)
+                    val parsed = fromJson(settingStr)
+                    if (seq == loadSeq.get()) {
+                        updateSettingsAndMap(parsed)
+                        // The values were just re-read from the watch: this is the new baseline.
+                        snapshot().let { changes.setBaseline(it, it) }
+                    }
+                } finally {
+                    if (seq == loadSeq.get()) {
+                        _isLoading.value = false
+                    }
                 }
             }
         }
@@ -435,7 +455,7 @@ constructor(
 
     fun setSmartDefaults() {
         if (_isAutoFilling.value || _isSending.value) return
-        val startMs = System.currentTimeMillis()
+        val startMs = monotonicNowMs()
         _isAutoFilling.value = true
         viewModelScope.launch {
             try {
@@ -505,8 +525,7 @@ constructor(
         val sent = snapshot(settings)
         val previousBaseline = changes.baseline()
         changes.setBaseline(sent, sent)
-        val startMs = System.currentTimeMillis()
-        lastSelfSendAtMs = startMs
+        val startMs = monotonicNowMs()
         _isSending.value = true
         viewModelScope.launch {
             try {
@@ -516,7 +535,6 @@ constructor(
                 }
             } finally {
                 ensureMinBusyDuration(startMs, 750L)
-                lastSelfSendAtMs = System.currentTimeMillis()
                 _isSending.value = false
             }
         }

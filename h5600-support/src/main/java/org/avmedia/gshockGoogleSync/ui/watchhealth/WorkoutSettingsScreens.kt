@@ -207,13 +207,15 @@ internal fun WorkoutActivityContent(
 
             Section("Screens")
             val screens = ui.screens
-            AppCardGroup {
-                if (screens == null) {
-                    ValueRowContent("Screens", NO_ANSWER, false)
-                } else {
-                    screens.forEachIndexed { i, items ->
-                        if (i > 0) CardGroupDivider()
-                        ValueRowContent("Screen ${i + 1}", items.joinToString(", ") { ActivityFaceCodec.itemName(it) }, false, note = "Read only")
+            if (screens == null || screens.isNotEmpty()) {
+                AppCardGroup {
+                    if (screens == null) {
+                        ValueRowContent("Screens", NO_ANSWER, false)
+                    } else {
+                        screens.forEachIndexed { i, items ->
+                            if (i > 0) CardGroupDivider()
+                            ValueRowContent("Screen ${i + 1}", items.joinToString(", ") { ActivityFaceCodec.itemName(it) }, false, note = "Read only")
+                        }
                     }
                 }
             }
@@ -322,7 +324,7 @@ private fun ActivityOnRowContent(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

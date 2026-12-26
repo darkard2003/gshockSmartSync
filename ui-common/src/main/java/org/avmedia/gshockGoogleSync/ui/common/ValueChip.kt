@@ -1,7 +1,10 @@
 package org.avmedia.gshockGoogleSync.ui.common
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -14,11 +17,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.avmedia.gshockGoogleSync.theme.TelemetryValueTextStyle
 
@@ -33,9 +39,16 @@ fun ValueChip(
     contentColor: Color = MaterialTheme.colorScheme.onSecondaryContainer,
 ) {
     val shape = RoundedCornerShape(10.dp)
+    val interactionSource = remember { MutableInteractionSource() }
     val content: @Composable () -> Unit = {
         Surface(
-            modifier = if (onClick == null) modifier else Modifier,
+            modifier = if (onClick == null) {
+                modifier
+            } else {
+                Modifier
+                    .clip(shape)
+                    .indication(interactionSource, LocalIndication.current)
+            },
             shape = shape,
             color = containerColor,
             contentColor = contentColor,
@@ -57,6 +70,8 @@ fun ValueChip(
                     text = text,
                     style = TelemetryValueTextStyle,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (trailingIcon != null) {
                     Icon(
@@ -72,8 +87,12 @@ fun ValueChip(
         Box(
             modifier = modifier
                 .minimumInteractiveComponentSize()
-                .clip(shape)
-                .clickable(onClick = onClick),
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             content()

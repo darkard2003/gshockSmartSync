@@ -13,7 +13,6 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -99,30 +98,26 @@ fun TimerView(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = makeLongString(timerSeconds),
-                    style = DigitalTimerTextStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { showTimerDialog = true }
-                        .padding(end = 12.dp),
-                )
+            Text(
+                text = makeLongString(timerSeconds),
+                style = DigitalTimerTextStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { showTimerDialog = true }
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            )
 
-                AppButton(
-                    text = stringResource(R.string.send_to_watch),
-                    onClick = { onUpdateTimer(timerSeconds) },
-                    enabled = enabled,
-                    isLoading = isSending,
-                    style = AppButtonStyle.Tonal,
-                    icon = Icons.Rounded.Timer,
-                )
-            }
+            AppButton(
+                text = stringResource(R.string.send_to_watch),
+                onClick = { onUpdateTimer(timerSeconds) },
+                enabled = enabled,
+                isLoading = isSending,
+                style = AppButtonStyle.Tonal,
+                icon = Icons.Rounded.Timer,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 

@@ -125,7 +125,6 @@ internal fun PhotoViewContent(
                     }
                     onOrientationChange(orientation)
                 },
-                enabled = isEnabled,
             )
         }
     }

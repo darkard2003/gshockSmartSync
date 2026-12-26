@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,10 +31,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -59,11 +62,14 @@ fun WatchNameView(
     onStartVoiceCommand: () -> Unit,
     modifier: Modifier = Modifier,
     statusBadge: String? = null,
+    isFromStore: Boolean = false,
 ) {
     val watchFeatureManager = LocalWatchFeatureManager.current
     val isHomeTimeSupported = watchFeatureManager.isCardSupported("home_time_card")
     val isBatteryTempSupported = watchFeatureManager.isCardSupported("battery_temperature_card")
+    val isBatterySupported = watchFeatureManager.isFeatureSupported("time.battery")
     val isTempSupported = watchFeatureManager.isFeatureSupported("time.temperature")
+    val telemetryAlpha = if (isFromStore) 0.6f else 1f
     val (brand, model) = formatWatchModelTitle(watchName)
 
     AppHeroCard(modifier = modifier.fillMaxWidth()) {
@@ -121,10 +127,13 @@ fun WatchNameView(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(GShockTheme.semanticColors.connectedDot)
+                                .background(
+                                    if (isFromStore) GShockTheme.semanticColors.batteryWarn
+                                    else GShockTheme.semanticColors.connectedDot
+                                )
                         )
                         Text(
-                            text = statusBadge ?: "Connected",
+                            text = statusBadge ?: stringResource(id = R.string.watch_status_connected),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -154,7 +163,10 @@ fun WatchNameView(
                             onClick = { onSetVoiceVerbose(!isVoiceVerbose) },
                             label = {
                                 Text(
-                                    text = if (isVoiceVerbose) "Voice feedback: On" else "Voice feedback: Off",
+                                    text = stringResource(
+                                        id = if (isVoiceVerbose) R.string.voice_feedback_on
+                                        else R.string.voice_feedback_off
+                                    ),
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             },
@@ -170,16 +182,20 @@ fun WatchNameView(
 
             if (isBatteryTempSupported || isHomeTimeSupported) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .alpha(telemetryAlpha),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (isBatteryTempSupported) {
+                    if (isBatterySupported || isTempSupported) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            TelemetryPill(modifier = Modifier.weight(1f)) {
-                                Battery(batteryLevel = batteryLevel)
+                            if (isBatterySupported) {
+                                TelemetryPill(modifier = Modifier.weight(1f)) {
+                                    Battery(batteryLevel = batteryLevel)
+                                }
                             }
                             if (isTempSupported) {
                                 TelemetryPill(modifier = Modifier.weight(1f)) {
@@ -206,6 +222,7 @@ fun WatchNameView(
                         TelemetryPill(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Start,
+                            contentPadding = PaddingValues(start = 12.dp, end = 4.dp, top = 0.dp, bottom = 0.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Public,
@@ -219,9 +236,13 @@ fun WatchNameView(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Spacer(modifier = Modifier.weight(1f))
-                            HomeTime(homeTime = homeTime)
-                            Spacer(modifier = Modifier.width(4.dp))
+                            HomeTime(
+                                homeTime = homeTime,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 8.dp),
+                            )
                             InfoButton(
                                 infoText = stringResource(id = R.string.info_home_time),
                                 iconSize = 16.dp,
@@ -238,6 +259,7 @@ fun WatchNameView(
 private fun TelemetryPill(
     modifier: Modifier = Modifier,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Surface(
@@ -248,7 +270,7 @@ private fun TelemetryPill(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(contentPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = horizontalArrangement,
             content = content,

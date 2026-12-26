@@ -86,12 +86,10 @@ internal fun StepCounterContent(
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                 ) {
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = 4.dp),
+                        modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         SectionLabel(text = stringResource(id = R.string.today))

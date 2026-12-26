@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.h5600.R
@@ -39,7 +40,7 @@ import org.avmedia.gshockapi.io.NotificationSoundCodec
 
 private enum class Picker { Pattern }
 
-private val TOGGLE_COLUMN_WIDTH = 52.dp
+private val TOGGLE_COLUMN_WIDTH = 56.dp
 
 /** Sound and vibration mode, per-event pills and the sound pattern (0x42); language and off at night (0x3D). */
 @Composable
@@ -211,7 +212,7 @@ private fun EventMatrixHeader(showSound: Boolean, showVibration: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -219,6 +220,9 @@ private fun EventMatrixHeader(showSound: Boolean, showVibration: Boolean) {
             text = stringResource(R.string.notification_matrix_event),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         if (showSound) {
@@ -227,6 +231,9 @@ private fun EventMatrixHeader(showSound: Boolean, showVibration: Boolean) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.width(TOGGLE_COLUMN_WIDTH),
             )
         }
@@ -236,6 +243,9 @@ private fun EventMatrixHeader(showSound: Boolean, showVibration: Boolean) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.width(TOGGLE_COLUMN_WIDTH),
             )
         }
@@ -255,7 +265,7 @@ private fun EventRowContent(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
