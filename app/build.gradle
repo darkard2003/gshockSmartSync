@@ -54,14 +54,18 @@ android {
             keyPassword "android"
         }
         release {
-            // These environment variables will be set in GitHub Actions
-            def ksPath = System.getenv("KEYSTORE_PATH") ?: "release.keystore"
+            def props = new Properties()
+            def propsFile = rootProject.file("keystore.properties")
+            if (propsFile.exists()) {
+                propsFile.withInputStream { props.load(it) }
+            }
+            def ksPath = System.getenv("KEYSTORE_PATH") ?: props.getProperty("storeFile") ?: "release.keystore"
             def ksFile = file(ksPath)
             if (ksFile.exists()) {
                 storeFile ksFile
-                storePassword System.getenv("KEYSTORE_PASSWORD")
-                keyAlias System.getenv("KEY_ALIAS")
-                keyPassword System.getenv("KEY_PASSWORD")
+                storePassword System.getenv("KEYSTORE_PASSWORD") ?: props.getProperty("storePassword")
+                keyAlias System.getenv("KEY_ALIAS") ?: props.getProperty("keyAlias")
+                keyPassword System.getenv("KEY_PASSWORD") ?: props.getProperty("keyPassword")
             }
         }
     }
@@ -82,14 +86,13 @@ android {
             }
         }
         release {
-            if (signingConfigs.release.storeFile != null) {
-                signingConfig signingConfigs.release
-            }
+            signingConfig signingConfigs.release.storeFile != null
+                ? signingConfigs.release
+                : signingConfigs.debug
             optimization {
                 enable = true
             }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
         }
     }
 
