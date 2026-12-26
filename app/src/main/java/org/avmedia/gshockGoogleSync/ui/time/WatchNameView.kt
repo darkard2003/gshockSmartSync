@@ -225,7 +225,6 @@ fun WatchNameView(
                             InfoButton(
                                 infoText = stringResource(id = R.string.info_home_time),
                                 iconSize = 16.dp,
-                                modifier = Modifier.size(28.dp),
                             )
                         }
                     }
@@ -282,11 +281,10 @@ fun VoiceCommandTrigger(
                 contentColor = if (isListening) MaterialTheme.colorScheme.onErrorContainer
                 else MaterialTheme.colorScheme.onPrimaryContainer,
             ),
-            modifier = Modifier.size(40.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Mic,
-                contentDescription = "Voice Command",
+                contentDescription = stringResource(id = R.string.voice_command),
                 modifier = Modifier.size(22.dp),
             )
         }

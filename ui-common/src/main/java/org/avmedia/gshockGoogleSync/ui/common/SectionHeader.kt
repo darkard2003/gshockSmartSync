@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -103,10 +104,9 @@ fun IconTogglePill(
         BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
     }
 
-    Surface(
+    Box(
         modifier = modifier
-            .size(width = 48.dp, height = 34.dp)
-            .alpha(if (enabled) 1f else 0.45f)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
             .toggleable(
                 value = checked,
@@ -114,17 +114,24 @@ fun IconTogglePill(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             ),
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
-        border = border,
+        contentAlignment = Alignment.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(18.dp),
-            )
+        Surface(
+            modifier = Modifier
+                .size(width = 48.dp, height = 34.dp)
+                .alpha(if (enabled) 1f else 0.45f),
+            shape = CircleShape,
+            color = containerColor,
+            contentColor = contentColor,
+            border = border,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = contentDescription,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

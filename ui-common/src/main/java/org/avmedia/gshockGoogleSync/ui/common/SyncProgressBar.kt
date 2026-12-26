@@ -14,8 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.unit.dp
 
 /**
@@ -65,7 +68,18 @@ fun BusyLockContainer(
     )
 
     Box(modifier = modifier) {
-        Box(modifier = Modifier.alpha(contentAlpha)) {
+        Box(
+            modifier = Modifier
+                .alpha(contentAlpha)
+                .focusProperties { canFocus = !locked }
+                .then(
+                    if (locked) {
+                        Modifier.clearAndSetSemantics { disabled() }
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
             content()
         }
         if (locked) {

@@ -79,7 +79,11 @@ fun EventItem(
                 ) {
                     Text(
                         text = if (isEmptySlot) {
-                            if (onEdit != null) "Empty slot — tap to add" else "Empty reminder slot"
+                            if (onEdit != null) {
+                                stringResource(id = R.string.empty_slot_tap_to_add)
+                            } else {
+                                stringResource(id = R.string.empty_reminder_slot)
+                            }
                         } else {
                             title
                         },
@@ -94,7 +98,7 @@ fun EventItem(
                     if (onEdit != null) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Edit reminder",
+                            contentDescription = stringResource(id = R.string.edit_reminder),
                             modifier = Modifier.size(15.dp),
                             tint = MaterialTheme.colorScheme.primary,
                         )

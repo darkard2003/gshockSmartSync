@@ -104,9 +104,10 @@ internal fun EventsContent(
             ScreenTitle(
                 text = stringResource(id = R.string.events),
                 subtitle = when {
-                    isSending -> "Sending reminders to watch…"
+                    isSending -> stringResource(id = R.string.sending_reminders_to_watch)
                     isLoading && events.isEmpty() ->
-                        if (isManualMode) "Syncing watch reminders…" else "Loading calendar events…"
+                        if (isManualMode) stringResource(id = R.string.syncing_watch_reminders)
+                        else stringResource(id = R.string.loading_calendar_events)
                     else -> null
                 },
                 trailing = {
@@ -115,7 +116,11 @@ internal fun EventsContent(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
                         Text(
-                            text = "$enabledCount / ${EventsModel.MAX_REMINDERS} active",
+                            text = stringResource(
+                                id = R.string.reminders_active_count,
+                                enabledCount,
+                                EventsModel.MAX_REMINDERS,
+                            ),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -133,7 +138,10 @@ internal fun EventsContent(
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     SegmentedOptionRow(
-                        options = listOf("Calendar", stringResource(id = R.string.manual)),
+                        options = listOf(
+                            stringResource(id = R.string.calendar),
+                            stringResource(id = R.string.manual),
+                        ),
                         selectedIndex = if (isManualMode) 1 else 0,
                         onOptionSelected = { index -> onToggleManualMode(index == 1) },
                         enabled = !isBusy,

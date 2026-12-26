@@ -15,8 +15,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.avmedia.gshockGoogleSync.h5600.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCardGroup
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
@@ -93,7 +95,7 @@ internal fun WatchHealthSettingsContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             SectionHeader(
-                title = "Profile",
+                title = stringResource(R.string.watch_health_section_profile),
                 modifier = Modifier.padding(start = 4.dp),
             )
             AppCardGroup {
@@ -102,7 +104,7 @@ internal fun WatchHealthSettingsContent(
 
             val hr = ui.heartRate
             SectionHeader(
-                title = "Fitness & heart rate",
+                title = stringResource(R.string.watch_health_section_fitness_hr),
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
             AppCardGroup {
@@ -114,7 +116,7 @@ internal fun WatchHealthSettingsContent(
             val sleep = ui.sleep
             val basic = ui.basic
             SectionHeader(
-                title = "Sleep & night window",
+                title = stringResource(R.string.watch_health_section_sleep_night),
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
             AppCardGroup {
@@ -128,7 +130,7 @@ internal fun WatchHealthSettingsContent(
             }
 
             SectionHeader(
-                title = "Activity & units",
+                title = stringResource(R.string.watch_health_section_activity_units),
                 modifier = Modifier.padding(start = 4.dp, top = 6.dp),
             )
             AppCardGroup {

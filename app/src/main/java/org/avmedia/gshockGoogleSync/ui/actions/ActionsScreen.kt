@@ -35,7 +35,7 @@ fun ActionsScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTitle(
                 text = stringResource(id = R.string.actions),
-                subtitle = "Short-press lower-right watch button",
+                subtitle = stringResource(id = R.string.actions_subtitle),
             )
 
             Column(
@@ -118,7 +118,7 @@ internal fun ActionsContent(
         Column(modifier = Modifier.fillMaxSize()) {
             ScreenTitle(
                 text = stringResource(id = R.string.actions),
-                subtitle = "Short-press lower-right watch button",
+                subtitle = stringResource(id = R.string.actions_subtitle),
             )
 
             Column(

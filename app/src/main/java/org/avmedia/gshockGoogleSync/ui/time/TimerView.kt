@@ -27,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.theme.DigitalTimerTextStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppButton
@@ -93,7 +92,7 @@ fun TimerView(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Tap to edit",
+                        text = stringResource(id = R.string.tap_to_edit),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -128,22 +127,14 @@ fun TimerView(
     }
 
     if (showTimerDialog) {
-        Dialog(onDismissRequest = handleDismiss) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-            ) {
-                val (hours, minutes, seconds) = convertSecondsToTime(timerSeconds)
-                TimerPicker(
-                    hours = hours,
-                    minutes = minutes,
-                    seconds = seconds,
-                    onDismiss = handleDismiss,
-                    onSubmit = handleConfirm,
-                )
-            }
-        }
+        val (hours, minutes, seconds) = convertSecondsToTime(timerSeconds)
+        TimerPicker(
+            hours = hours,
+            minutes = minutes,
+            seconds = seconds,
+            onDismiss = handleDismiss,
+            onSubmit = handleConfirm,
+        )
     }
 }
 

@@ -78,7 +78,7 @@ fun AlarmChimeSwitch(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Beep at the top of every hour",
+                        text = stringResource(id = R.string.chime_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -90,6 +90,7 @@ fun AlarmChimeSwitch(
                 onCheckedChange = { checked ->
                     if (enabled) onUpdate(checked)
                 },
+                enabled = enabled,
             )
         }
     }

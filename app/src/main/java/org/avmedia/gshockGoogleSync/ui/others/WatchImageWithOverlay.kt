@@ -73,7 +73,7 @@ fun WatchShowcase(
 
             Image(
                 painter = painterResource(id = imageResId),
-                contentDescription = "Watch Image",
+                contentDescription = stringResource(R.string.watch_image_description),
                 modifier = Modifier
                     .fillMaxWidth(0.82f)
                     .padding(12.dp),
@@ -84,7 +84,7 @@ fun WatchShowcase(
         if (instructionResId != null || isAlwaysConnected) {
             GuidePill(
                 icon = Icons.AutoMirrored.Rounded.BluetoothSearching,
-                title = "Always Connected",
+                title = stringResource(R.string.always_connected),
                 description = stringResource(instructionResId ?: R.string.find_phone_instruction),
                 modifier = Modifier.fillMaxWidth(),
                 centered = true,
@@ -98,7 +98,7 @@ fun WatchShowcase(
             ) {
                 GuidePill(
                     icon = Icons.Rounded.TouchApp,
-                    title = "Lower-left button",
+                    title = stringResource(R.string.lower_left_button),
                     description = stringResource(R.string.press_and_hold_for_3_seconds).replace("\n", " "),
                     modifier = Modifier
                         .weight(1f)
@@ -106,7 +106,7 @@ fun WatchShowcase(
                 )
                 GuidePill(
                     icon = Icons.Rounded.Bolt,
-                    title = "Lower-right button",
+                    title = stringResource(R.string.lower_right_button),
                     description = stringResource(R.string.short_press_to_run_actions).replace("\n", " "),
                     modifier = Modifier
                         .weight(1f)

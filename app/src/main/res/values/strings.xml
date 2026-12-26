@@ -249,4 +249,44 @@
     <string name="allow_connection_info">Turn this on to allow the watch to connect. The switch turns off again after one connection, because this watch tries to connect all the time. To connect, choose Connect from the watch menu. Some watches connect automatically once the switch is on, and that can take a while.</string>
     <string name="last_connected_watch">Last connected watch</string>
     <string name="remove_watch">Remove watch</string>
+
+    <!-- UI overhaul strings -->
+    <string name="permission_required_title">%1$s Permission Required</string>
+    <string name="grant_permission">Grant Permission</string>
+    <string name="open_app_settings">Open App Settings</string>
+    <string name="actions_subtitle">Short-press lower-right watch button</string>
+    <string name="chime_subtitle">Beep at the top of every hour</string>
+    <string name="sending_alarms_to_watch">Sending alarms to watch…</string>
+    <string name="sending_alarms_to_phone">Sending alarms to phone…</string>
+    <string name="syncing_alarms_from_watch">Syncing alarms from watch…</string>
+    <string name="tap_alarm_to_edit">Tap any alarm time to edit</string>
+    <string name="empty_slot_tap_to_add">Empty slot — tap to add</string>
+    <string name="empty_reminder_slot">Empty reminder slot</string>
+    <string name="edit_reminder">Edit reminder</string>
+    <string name="sending_reminders_to_watch">Sending reminders to watch…</string>
+    <string name="syncing_watch_reminders">Syncing watch reminders…</string>
+    <string name="loading_calendar_events">Loading calendar events…</string>
+    <string name="reminders_active_count">%1$d / %2$d active</string>
+    <string name="calendar">Calendar</string>
+    <string name="paired_watches_header">PAIRED WATCHES</string>
+    <string name="watch_active_badge">Active</string>
+    <string name="pairing_watch_status">Pairing watch…</string>
+    <string name="connecting_watch_status">Connecting to watch…</string>
+    <string name="ready_to_pair_watch">Ready to pair a watch</string>
+    <string name="triggered_from_watch">Triggered from watch</string>
+    <string name="preparing_watch_actions">Preparing watch actions…</string>
+    <string name="watch_image_description">Watch Image</string>
+    <string name="always_connected">Always Connected</string>
+    <string name="lower_left_button">Lower-left button</string>
+    <string name="lower_right_button">Lower-right button</string>
+    <string name="sending_settings_to_watch">Sending settings to watch…</string>
+    <string name="applying_recommended_settings">Applying recommended settings…</string>
+    <string name="syncing_settings_from_watch">Syncing settings from watch…</string>
+    <string name="vibrate">Vibrate</string>
+    <string name="sending_time_short">Sending time…</string>
+    <string name="sending_timer_short">Sending timer…</string>
+    <string name="sending_timer_to_watch">Sending timer to watch…</string>
+    <string name="syncing_from_watch">Syncing from watch…</string>
+    <string name="tap_to_edit">Tap to edit</string>
+    <string name="voice_command">Voice Command</string>
 </resources>

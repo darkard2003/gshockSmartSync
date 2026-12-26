@@ -162,7 +162,7 @@ internal fun RunActionsSheetContent(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Triggered from watch",
+                        text = stringResource(id = R.string.triggered_from_watch),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -202,7 +202,7 @@ internal fun RunActionsSheetContent(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
-                                text = "Preparing watch actions…",
+                                text = stringResource(id = R.string.preparing_watch_actions),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
