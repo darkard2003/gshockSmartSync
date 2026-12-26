@@ -281,7 +281,7 @@ internal fun PreConnectionContent(
                 .systemBarsPadding(),
         ) {
             ScreenTitle(
-                text = "G-Shock Smart Sync",
+                text = stringResource(id = R.string.app_name),
                 subtitle = when {
                     isPairing -> "Pairing watch…"
                     isConnecting -> "Connecting to watch…"
