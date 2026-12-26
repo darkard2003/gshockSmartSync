@@ -11,7 +11,7 @@ import org.avmedia.gshockGoogleSync.ui.common.SectionHeader
 @Composable
 fun SeparatorView() {
     SectionHeader(
-        title = stringResource(id = R.string.emergency_actions).trimEnd(':'),
+        title = stringResource(id = R.string.emergency_actions).trimEnd(':', '：').trimEnd(),
         modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 2.dp),
     )
 }

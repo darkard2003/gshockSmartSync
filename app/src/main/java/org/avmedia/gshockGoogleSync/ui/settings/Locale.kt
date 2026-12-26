@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
+import org.avmedia.gshockGoogleSync.ui.common.LocalWatchFeatureManager
 import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.SegmentedOptionRow
 import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
@@ -52,6 +53,11 @@ internal fun LocaleContent(
     localeSetting: SettingsViewModel.Locale,
     onUpdate: (SettingsViewModel.Locale) -> Unit,
 ) {
+
+    val watchFeatureManager = LocalWatchFeatureManager.current
+    val hasTimeFormat = watchFeatureManager.isFeatureSupported("locale.time_format")
+    val hasDateFormat = watchFeatureManager.isFeatureSupported("locale.date_format")
+    val hasWeekLanguage = watchFeatureManager.isFeatureSupported("locale.week_language")
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -88,10 +94,12 @@ internal fun LocaleContent(
                 }
             }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
+            if (hasTimeFormat && (hasDateFormat || hasWeekLanguage)) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                )
+            }
 
             WatchFeature(id = "locale.date_format") {
                 Column(
@@ -126,10 +134,12 @@ internal fun LocaleContent(
                 }
             }
 
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
+            if (hasDateFormat && hasWeekLanguage) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                )
+            }
 
             WatchFeature(id = "locale.week_language") {
                 Row(

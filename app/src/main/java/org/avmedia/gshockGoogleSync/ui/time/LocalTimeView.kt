@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,7 +141,9 @@ fun TimeZoneTextView(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .padding(start = 12.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
                 ) {
                     Text(
                         text = displayValue,
@@ -149,6 +152,7 @@ fun TimeZoneTextView(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 }

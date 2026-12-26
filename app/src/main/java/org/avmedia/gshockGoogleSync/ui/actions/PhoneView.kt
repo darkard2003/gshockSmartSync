@@ -80,7 +80,7 @@ internal fun PhoneViewContent(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     val isUnset = phoneNumber.isBlank() || phoneNumber == defaultPhone
-    val chipLabel = if (isUnset) "Set phone number" else phoneNumber
+    val chipLabel = if (isUnset) stringResource(id = R.string.set_phone_number) else phoneNumber
 
     AppCard(modifier = Modifier.fillMaxWidth()) {
         Row(

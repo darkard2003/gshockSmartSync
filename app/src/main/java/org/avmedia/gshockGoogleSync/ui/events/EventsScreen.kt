@@ -114,6 +114,7 @@ internal fun EventsContent(
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.padding(end = 12.dp),
                     ) {
                         Text(
                             text = stringResource(
@@ -157,7 +158,8 @@ internal fun EventsContent(
                             contentAlignment = Alignment.TopStart,
                         ) {
                             Text(
-                                text = if (isManualMode) "Syncing watch reminders…" else "Loading calendar events…",
+                                text = if (isManualMode) stringResource(id = R.string.syncing_watch_reminders)
+                                else stringResource(id = R.string.loading_calendar_events),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

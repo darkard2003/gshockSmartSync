@@ -76,7 +76,7 @@ fun BatteryIcon(
         ) {
             val stroke = 1.6.dp.toPx()
             val capWidth = 2.6.dp.toPx()
-            val bodyWidth = size.width - capWidth - 2.dp.toPx()
+            val bodyWidth = size.width - capWidth - stroke - 1.dp.toPx()
             val bodyHeight = size.height - stroke
             val bodyTop = stroke / 2f
 
@@ -100,7 +100,7 @@ fun BatteryIcon(
 
             // Animated fill bar
             val inset = stroke + 1.4.dp.toPx()
-            val maxFillWidth = (bodyWidth - inset * 1.4f).coerceAtLeast(0f)
+            val maxFillWidth = (bodyWidth - stroke - 2.8.dp.toPx()).coerceAtLeast(0f)
             val fillWidth = (maxFillWidth * fraction).coerceAtLeast(if (clamped > 0) 2.dp.toPx() else 0f)
             if (fillWidth > 0f) {
                 drawRoundRect(

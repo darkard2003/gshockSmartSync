@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+private val WHITESPACE_REGEX = Regex("\\s+")
+
 enum class AppButtonStyle {
     Primary,
     Tonal,
@@ -42,7 +44,7 @@ fun AppButton(
     val buttonModifier = modifier.heightIn(min = 48.dp)
     val shape = RoundedCornerShape(14.dp)
     val contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
-    val singleLineText = text.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
+    val singleLineText = text.replace('\n', ' ').replace(WHITESPACE_REGEX, " ").trim()
 
     val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         if (isLoading) {

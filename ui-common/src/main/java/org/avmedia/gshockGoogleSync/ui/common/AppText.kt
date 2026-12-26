@@ -35,14 +35,15 @@ fun AppText(
     style: TextStyle = LocalTextStyle.current,
 ) {
     val resolvedStyle = if (style == LocalTextStyle.current) {
-        style.copy(fontSize = fontSize, color = color)
+        style.copy(fontSize = fontSize, lineHeight = TextUnit.Unspecified)
     } else {
-        style.copy(color = if (color != Color.Unspecified) color else style.color)
+        style
     }
 
     Text(
         text = text,
         modifier = modifier,
+        color = color,
         style = resolvedStyle,
         fontStyle = fontStyle,
         fontWeight = fontWeight,

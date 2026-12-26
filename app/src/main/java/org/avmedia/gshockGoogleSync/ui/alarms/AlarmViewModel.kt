@@ -136,9 +136,11 @@ class AlarmViewModel @Inject constructor(
                     alarmsFromWatch
                 }
 
-                _alarms.value = newAlarms
-                changes.setBaseline(newAlarms.toList(), newAlarms)
-                ProgressEvents.onNext("Alarms Loaded")
+                if (seq == loadSeq) {
+                    _alarms.value = newAlarms
+                    changes.setBaseline(newAlarms.toList(), newAlarms)
+                    ProgressEvents.onNext("Alarms Loaded")
+                }
             }.onFailure {
                 sessionManager.onError()
             }
@@ -206,12 +208,12 @@ class AlarmViewModel @Inject constructor(
      */
     fun sendAlarmsToWatch() {
         if (_isSendingToWatch.value) return
+        _isSendingToWatch.value = true
         // Disable the Send button right away; it is re-enabled below only if the send fails.
         val previousBaseline = changes.baseline()
         changes.setBaseline(_alarms.value, _alarms.value)
         viewModelScope.launch {
-            val startMs = System.currentTimeMillis()
-            _isSendingToWatch.value = true
+            val startMs = org.avmedia.gshockGoogleSync.core.ui.monotonicNowMs()
             try {
                 // Before sending, process the alarms to handle null names.
                 val alarmsToSend = _alarms.value.map { alarm ->
@@ -250,13 +252,13 @@ class AlarmViewModel @Inject constructor(
      */
     fun sendAlarmsToPhone() {
         if (_isSendingToPhone.value) return
+        _isSendingToPhone.value = true
         val days = arrayListOf(
             Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY,
             Calendar.THURSDAY, Calendar.FRIDAY, Calendar.SATURDAY, Calendar.SUNDAY
         )
 
         viewModelScope.launch {
-            _isSendingToPhone.value = true
             try {
                 _alarms.value
                     .withIndex()

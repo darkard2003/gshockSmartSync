@@ -84,7 +84,10 @@ fun WatchShowcase(
         if (instructionResId != null || isAlwaysConnected) {
             GuidePill(
                 icon = Icons.AutoMirrored.Rounded.BluetoothSearching,
-                title = stringResource(R.string.always_connected),
+                title = stringResource(
+                    if (isAlwaysConnected && instructionResId == null) R.string.always_connected
+                    else R.string.how_to_connect
+                ),
                 description = stringResource(instructionResId ?: R.string.find_phone_instruction),
                 modifier = Modifier.fillMaxWidth(),
                 centered = true,

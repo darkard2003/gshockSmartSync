@@ -16,10 +16,10 @@ data class GShockSemanticColors(
 
 val LightSemanticColors = GShockSemanticColors(
     batteryGood = Color(0xFF1B8A5A),
-    batteryWarn = Color(0xFFD97706),
-    batteryLow = Color(0xFFDC2626),
-    thermalAlert = Color(0xFFDC2626),
-    connectedDot = Color(0xFF16A34A),
+    batteryWarn = Color(0xFFB45309),
+    batteryLow = Color(0xFFB91C1C),
+    thermalAlert = Color(0xFFB91C1C),
+    connectedDot = Color(0xFF15803D),
     telemetryChipContainer = Color(0xFFEAEFF6),
 )
 

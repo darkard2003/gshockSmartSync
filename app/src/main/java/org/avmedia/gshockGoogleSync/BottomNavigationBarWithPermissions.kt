@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Settings
@@ -42,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -341,14 +344,17 @@ fun PermissionGateScreen(
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     }
 
+    val permissionsKey = requiredPermissions.joinToString()
     var granted by remember(requiredPermissions) { mutableStateOf(allGranted()) }
-    var requestedOnce by remember(requiredPermissions) { mutableStateOf(false) }
+    var requestedOnce by rememberSaveable(permissionsKey) { mutableStateOf(false) }
+    var hasChecked by rememberSaveable(permissionsKey) { mutableStateOf(granted) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
         onResult = { results ->
             granted = (results.isNotEmpty() && results.values.all { it }) || allGranted()
             requestedOnce = true
+            hasChecked = true
         }
     )
 
@@ -356,6 +362,7 @@ fun PermissionGateScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 granted = allGranted()
+                if (granted) hasChecked = true
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -371,13 +378,21 @@ fun PermissionGateScreen(
 
     if (granted) {
         destinationScreen()
-    } else {
+    } else if (!hasChecked) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
+        )
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
                 .padding(24.dp),
-            contentAlignment = Alignment.Center,
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Column(

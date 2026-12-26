@@ -100,10 +100,12 @@ fun PreConnectionScreen(
 
     val timeoutJob = remember { mutableStateOf<Job?>(null) }
     val pendingBondAddress = remember { mutableStateOf<String?>(null) }
+    val waitingForCdmPairing = remember { mutableStateOf(false) }
 
     val handleSuccessfulPairing = { device: BluetoothDevice ->
         timeoutJob.value?.cancel()
         pendingBondAddress.value = null
+        waitingForCdmPairing.value = false
         val deviceLog: Map<String, String> = CompanionDeviceHelper.createDeviceLog(device)
         Timber.i("Pairing success detected: $deviceLog")
 
@@ -138,11 +140,10 @@ fun PreConnectionScreen(
                     )
 
                     val expectedAddress = pendingBondAddress.value
-                    if (
-                        device != null &&
-                        expectedAddress != null &&
-                        device.address.equals(expectedAddress, ignoreCase = true)
-                    ) {
+                    val matchesExpected =
+                        (expectedAddress != null && device?.address.equals(expectedAddress, ignoreCase = true)) ||
+                            (expectedAddress == null && waitingForCdmPairing.value)
+                    if (device != null && matchesExpected) {
                         when (bondState) {
                             BOND_STATE_BONDING -> ptrConnectionViewModel.setPairing(true)
                             BOND_STATE_BONDED -> handleSuccessfulPairing(device)
@@ -150,6 +151,7 @@ fun PreConnectionScreen(
                                 if (prevBondState == BOND_STATE_BONDING) {
                                     timeoutJob.value?.cancel()
                                     pendingBondAddress.value = null
+                                    waitingForCdmPairing.value = false
                                     ptrConnectionViewModel.setPairing(false)
                                     WatchList.pairingEnded()
                                 }
@@ -164,13 +166,14 @@ fun PreConnectionScreen(
             context,
             receiver,
             filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED,
+            ContextCompat.RECEIVER_EXPORTED,
         )
 
         onDispose {
             context.unregisterReceiver(receiver)
             timeoutJob.value?.cancel()
             pendingBondAddress.value = null
+            waitingForCdmPairing.value = false
         }
     }
 
@@ -180,28 +183,42 @@ fun PreConnectionScreen(
         if (result.resultCode == Activity.RESULT_OK) {
             val device = CompanionDeviceHelper.extractDevice(result.data)
             if (device != null) {
-                handleSuccessfulPairing(device)
-
-                if (device.bondState != BluetoothDevice.BOND_BONDED) {
+                if (device.bondState == BluetoothDevice.BOND_BONDED) {
+                    handleSuccessfulPairing(device)
+                } else {
+                    val name = device.name ?: ""
+                    ptrConnectionViewModel.setDevice(device.address, name)
+                    watchSwitch?.choose(device.address)
                     Timber.i("Starting OS pairing (createBond) for ${device.address}")
                     pendingBondAddress.value = device.address?.uppercase()
-                    ptrConnectionViewModel.setPairing(true)
                     val bondStarted = device.createBond()
                     Timber.i("OS pairing request for ${device.address} accepted=$bondStarted")
 
-                    timeoutJob.value?.cancel()
-                    timeoutJob.value = scope.launch {
-                        delay(PAIRING_TIMEOUT_MS)
-                        Timber.w("Pairing timed out")
+                    if (bondStarted || device.bondState == BluetoothDevice.BOND_BONDING) {
+                        ptrConnectionViewModel.setPairing(true)
+                        timeoutJob.value?.cancel()
+                        timeoutJob.value = scope.launch {
+                            delay(PAIRING_TIMEOUT_MS)
+                            Timber.w("Pairing timed out")
+                            pendingBondAddress.value = null
+                            waitingForCdmPairing.value = false
+                            ptrConnectionViewModel.setPairing(false)
+                            WatchList.pairingEnded()
+                        }
+                    } else {
                         pendingBondAddress.value = null
+                        waitingForCdmPairing.value = false
                         ptrConnectionViewModel.setPairing(false)
-                        WatchList.pairingEnded()
+                        if (device.bondState == BluetoothDevice.BOND_NONE) {
+                            WatchList.pairingEnded()
+                        }
                     }
                 }
             }
         } else {
             Timber.i("CDM Association cancelled by user")
             pendingBondAddress.value = null
+            waitingForCdmPairing.value = false
             ptrConnectionViewModel.setPairing(false)
             WatchList.pairingEnded()
         }
@@ -215,11 +232,13 @@ fun PreConnectionScreen(
                 context,
                 object : ICDPDelegate {
                     override fun onChooserReady(chooserLauncher: IntentSender) {
+                        waitingForCdmPairing.value = true
                         launcher.launch(IntentSenderRequest.Builder(chooserLauncher).build())
                         ptrConnectionViewModel.onPairingTriggered()
                     }
 
                     override fun onError(error: String) {
+                        waitingForCdmPairing.value = false
                         AppSnackbar("Auto-pairing error: $error")
                         ptrConnectionViewModel.onPairingTriggered()
                     }
@@ -245,10 +264,12 @@ fun PreConnectionScreen(
                 context,
                 object : ICDPDelegate {
                     override fun onChooserReady(chooserLauncher: IntentSender) {
+                        waitingForCdmPairing.value = true
                         launcher.launch(IntentSenderRequest.Builder(chooserLauncher).build())
                     }
 
                     override fun onError(error: String) {
+                        waitingForCdmPairing.value = false
                         Timber.i(error)
                         WatchList.pairingEnded()
                     }

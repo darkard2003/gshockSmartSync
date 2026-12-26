@@ -32,7 +32,6 @@ fun ButtonsRow(
     showDivider: Boolean = true,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(10.dp),
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
-    @Suppress("UNUSED_PARAMETER") buttonSpacing: Int = 5,
     rowPadding: Int = 12,
 ) {
     Surface(
