@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
+import org.avmedia.gshockGoogleSync.ui.common.CardGroupDivider
 import org.avmedia.gshockapi.io.PhysicalSettingsCodec
 import org.avmedia.gshockapi.io.ProfileCodec
 
@@ -12,29 +13,41 @@ internal fun birthText(p: ProfileCodec.Profile?): String =
     if (p?.birthYear == null || p.birthMonth == null || p.birthDay == null) "-"
     else "%04d-%02d-%02d".format(p.birthYear, p.birthMonth, p.birthDay)
 
-/** The profile the watch keeps (0x45) and its body values (0x4F), near the top of the screen. Units follow the length unit. */
+/** The profile fields the watch keeps (0x45), emitted as rows inside an [org.avmedia.gshockGoogleSync.ui.common.AppCardGroup]. */
 @Composable
-internal fun ProfileSection(ui: WatchHealthUi, edit: (Editing) -> Unit) {
+internal fun ProfileRows(ui: WatchHealthUi, edit: (Editing) -> Unit) {
     val can = !ui.working
     val p = ui.profile
-    val b = ui.body
-    ValueRow("Height", p?.let { BodyUnits.heightText(it) } ?: "-", can && p != null) { edit(Editing.Height) }
-    ValueRow("Weight", p?.let { BodyUnits.weightText(it) } ?: "-", can && p != null) { edit(Editing.Weight) }
-    ValueRow(
+    ValueRowContent("Height", p?.let { BodyUnits.heightText(it) } ?: "-", can && p != null) { edit(Editing.Height) }
+    CardGroupDivider()
+    ValueRowContent("Weight", p?.let { BodyUnits.weightText(it) } ?: "-", can && p != null) { edit(Editing.Weight) }
+    CardGroupDivider()
+    ValueRowContent(
         "Birth date", birthText(p), can && p != null && p.birthYear != null,
         note = if (p != null && p.birthYear == null) "The watch's date could not be read" else null,
     ) { edit(Editing.BirthDate) }
-    ValueRow("Sex", p?.let { if (it.female) "Female" else "Male" } ?: "-", can && p != null) { edit(Editing.Sex) }
-    ValueRow("Training background", b?.let { PhysicalSettingsCodec.TRAINING_BACKGROUNDS[it.trainingBackground] } ?: "-", can && b != null) { edit(Editing.Background) }
-    ValueRow(
+    CardGroupDivider()
+    ValueRowContent("Sex", p?.let { if (it.female) "Female" else "Male" } ?: "-", can && p != null) { edit(Editing.Sex) }
+}
+
+/** The body/fitness values the watch keeps (0x4F), emitted as rows inside an [org.avmedia.gshockGoogleSync.ui.common.AppCardGroup]. */
+@Composable
+internal fun BodyFitnessRows(ui: WatchHealthUi, edit: (Editing) -> Unit) {
+    val can = !ui.working
+    val b = ui.body
+    ValueRowContent("Training background", b?.let { PhysicalSettingsCodec.TRAINING_BACKGROUNDS[it.trainingBackground] } ?: "-", can && b != null) { edit(Editing.Background) }
+    CardGroupDivider()
+    ValueRowContent(
         "Highest heart rate", b?.let { "${it.maxHr} bpm" } ?: "-", can && b != null,
         note = b?.let { if (it.maxHrByUser) "Set by you" else "Estimated by the watch" },
     ) { edit(Editing.MaxHr) }
-    ValueRow(
+    CardGroupDivider()
+    ValueRowContent(
         "Resting heart rate", b?.let { "${it.restingHr} bpm" } ?: "-", can && b != null,
         note = b?.let { if (it.restingHrByUser) "Set by you" else "Estimated by the watch" },
     ) { edit(Editing.RestingHr) }
-    ValueRow(
+    CardGroupDivider()
+    ValueRowContent(
         "VO2max", b?.let { "${it.vo2max}" } ?: "-", can && b != null,
         note = b?.let { if (it.vo2maxByUser) "Set by you" else "Estimated by the watch" },
     ) { edit(Editing.Vo2) }

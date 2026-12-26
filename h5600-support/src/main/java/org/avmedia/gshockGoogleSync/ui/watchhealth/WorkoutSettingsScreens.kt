@@ -1,15 +1,16 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
 import AppSwitch
-import AppText
-import AppTextLarge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,12 +23,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import org.avmedia.gshockGoogleSync.ui.common.AppCard
+import org.avmedia.gshockGoogleSync.ui.common.AppCardGroup
+import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
-import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.CardGroupDivider
+import org.avmedia.gshockGoogleSync.ui.common.SectionHeader
 import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
 import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.ActivityFaceCodec
@@ -69,18 +71,37 @@ fun WorkoutSettingsListContent(
             val all = ui.activities
             if (all != null) {
                 val on = ActivityModels.visible(family, all)
+                val off = ActivityModels.offered(family).filter { it !in on }
                 Section("Activities on the watch")
-                on.forEachIndexed { i, code ->
-                    ActivityOnRow(code, i + 1, i > 0, i < on.size - 1, !ui.working, onEnable, onMove)
+                AppCardGroup {
+                    on.forEachIndexed { i, code ->
+                        if (i > 0) CardGroupDivider()
+                        ActivityOnRowContent(code, i + 1, i > 0, i < on.size - 1, !ui.working, onEnable, onMove)
+                    }
+                    off.forEachIndexed { i, code ->
+                        if (on.isNotEmpty() || i > 0) CardGroupDivider()
+                        ActivityOnRowContent(code, null, false, false, !ui.working, onEnable, onMove)
+                    }
                 }
-                ActivityModels.offered(family).filter { it !in on }.forEach { code ->
-                    ActivityOnRow(code, null, false, false, !ui.working, onEnable, onMove)
+                if (on.isNotEmpty()) {
+                    Section("Settings of one activity")
+                    AppCardGroup {
+                        on.forEachIndexed { i, code ->
+                            if (i > 0) CardGroupDivider()
+                            ValueRowContent(ActivityModels.name(family, code), ">", !ui.working) { onOpen(code) }
+                        }
+                    }
                 }
-                Section("Settings of one activity")
-                on.forEach { code -> ValueRow(ActivityModels.name(family, code), ">", !ui.working) { onOpen(code) } }
             }
             val text = if (ui.working) "Talking to the watch..." else ui.message
-            if (text != null) AppText(text = text, modifier = Modifier.padding(12.dp))
+            if (text != null) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
         }
         ButtonsRow(buttons = listOf(ButtonData("Read again", onRefresh, enabled = !ui.working)))
     }
@@ -152,35 +173,59 @@ internal fun WorkoutActivityContent(
         ) {
             Section("Auto lap and pause")
             val run = ui.run
-            SwitchRow("Auto pause", run?.autoPause ?: false, can && run != null, onChange = onAutoPause)
-            SwitchRow("Auto run detection", run?.trainingAlerts ?: false, can && run != null, onChange = onAutoRunDetection)
-            SwitchRow("Use the phone's location", run?.phoneLocation ?: false, can && run != null, onChange = onPhoneLocation)
+            AppCardGroup {
+                SwitchRowContent("Auto pause", run?.autoPause ?: false, can && run != null, onChange = onAutoPause)
+                CardGroupDivider()
+                SwitchRowContent("Auto run detection", run?.trainingAlerts ?: false, can && run != null, onChange = onAutoRunDetection)
+                CardGroupDivider()
+                SwitchRowContent("Use the phone's location", run?.phoneLocation ?: false, can && run != null, onChange = onPhoneLocation)
+            }
             Section("Heart rate")
             val hr = ui.heartRate
             val flags = ui.heartRateFlags
-            ValueRow("Measurement", hr?.let { HEART_RATE_MODES[it.mode] } ?: NO_ANSWER, can && hr != null) { picker = "hr" }
-            SwitchRow("In-zone notice", flags?.inZoneNotice ?: false, can && flags != null, onChange = onInZoneNotice)
-            SwitchRow("Use target", flags?.useTarget ?: false, can && flags != null, onChange = onUseTarget)
-            SwitchRow("Zone alert", flags?.zoneAlert ?: false, can && flags != null, onChange = onZoneAlert)
-            ValueRow("Target zone and limits", hr?.let { "Zone ${it.zone}, ${it.lowBpm} to ${it.highBpm} bpm" } ?: NO_ANSWER, false, note = "Read only")
+            AppCardGroup {
+                ValueRowContent("Measurement", hr?.let { HEART_RATE_MODES[it.mode] } ?: NO_ANSWER, can && hr != null) { picker = "hr" }
+                CardGroupDivider()
+                SwitchRowContent("In-zone notice", flags?.inZoneNotice ?: false, can && flags != null, onChange = onInZoneNotice)
+                CardGroupDivider()
+                SwitchRowContent("Use target", flags?.useTarget ?: false, can && flags != null, onChange = onUseTarget)
+                CardGroupDivider()
+                SwitchRowContent("Zone alert", flags?.zoneAlert ?: false, can && flags != null, onChange = onZoneAlert)
+                CardGroupDivider()
+                ValueRowContent("Target zone and limits", hr?.let { "Zone ${it.zone}, ${it.lowBpm} to ${it.highBpm} bpm" } ?: NO_ANSWER, false, note = "Read only")
+            }
             Section("Training alerts")
 
             val alerts = ui.alerts
-            ValueRow("Distance alert", alerts?.let { repeatText(it.distanceRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "distance" }
-            ValueRow("Calories alert", alerts?.let { repeatText(it.caloriesRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "calories" }
-            ValueRow("Altitude alert", alerts?.let { repeatText(it.altitudeRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "altitude" }
+            AppCardGroup {
+                ValueRowContent("Distance alert", alerts?.let { repeatText(it.distanceRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "distance" }
+                CardGroupDivider()
+                ValueRowContent("Calories alert", alerts?.let { repeatText(it.caloriesRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "calories" }
+                CardGroupDivider()
+                ValueRowContent("Altitude alert", alerts?.let { repeatText(it.altitudeRepeat) } ?: NO_ANSWER, can && alerts != null) { picker = "altitude" }
+            }
 
             Section("Screens")
             val screens = ui.screens
-            if (screens == null) {
-                ValueRow("Screens", NO_ANSWER, false)
-            } else {
-                screens.forEachIndexed { i, items ->
-                    ValueRow("Screen ${i + 1}", items.joinToString(", ") { ActivityFaceCodec.itemName(it) }, false, note = "Read only")
+            AppCardGroup {
+                if (screens == null) {
+                    ValueRowContent("Screens", NO_ANSWER, false)
+                } else {
+                    screens.forEachIndexed { i, items ->
+                        if (i > 0) CardGroupDivider()
+                        ValueRowContent("Screen ${i + 1}", items.joinToString(", ") { ActivityFaceCodec.itemName(it) }, false, note = "Read only")
+                    }
                 }
             }
             val text = if (ui.working) "Talking to the watch..." else ui.message
-            if (text != null) AppText(text = text, modifier = Modifier.padding(12.dp))
+            if (text != null) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
         }
         ButtonsRow(buttons = listOf(ButtonData("Read again", onRefresh, enabled = can)))
     }
@@ -258,12 +303,15 @@ private fun repeatText(repeat: Int): String = REPEAT_OPTIONS[repeatIndex(repeat)
 
 @Composable
 private fun Section(title: String) {
-    AppText(text = title, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 2.dp))
+    SectionHeader(
+        title = title,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+    )
 }
 
-/** One activity of the list: its place (null when off), up and down, and the switch. */
+/** One activity row inside a grouped card: its place (null when off), up and down, and the switch. */
 @Composable
-private fun ActivityOnRow(
+private fun ActivityOnRowContent(
     code: Int,
     place: Int?,
     canUp: Boolean,
@@ -272,18 +320,35 @@ private fun ActivityOnRow(
     onEnable: (Int, Boolean) -> Unit,
     onMove: (Int, Int) -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppTextLarge(text = if (place != null) "$place. ${ActivityModels.name(ActivityModels.H5600, code)}" else ActivityModels.name(ActivityModels.H5600, code), modifier = Modifier.weight(1f))
-            if (place != null) {
-                TextButton(onClick = { onMove(code, -1) }, enabled = enabled && canUp) { Text("Up") }
-                TextButton(onClick = { onMove(code, 1) }, enabled = enabled && canDown) { Text("Down") }
-            }
-            AppSwitch(checked = place != null, onCheckedChange = { onEnable(code, it) }, enabled = enabled)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = if (place != null) "$place. ${ActivityModels.name(ActivityModels.H5600, code)}" else ActivityModels.name(ActivityModels.H5600, code),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (place != null) {
+            val moveColors = ButtonDefaults.textButtonColors(
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            )
+            val movePadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            TextButton(
+                onClick = { onMove(code, -1) },
+                enabled = enabled && canUp,
+                colors = moveColors,
+                contentPadding = movePadding,
+            ) { Text("Up") }
+            TextButton(
+                onClick = { onMove(code, 1) },
+                enabled = enabled && canDown,
+                colors = moveColors,
+                contentPadding = movePadding,
+            ) { Text("Down") }
         }
+        AppSwitch(checked = place != null, onCheckedChange = { onEnable(code, it) }, enabled = enabled)
     }
 }

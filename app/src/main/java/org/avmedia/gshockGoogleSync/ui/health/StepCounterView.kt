@@ -3,8 +3,6 @@ package org.avmedia.gshockGoogleSync.ui.health
 import org.avmedia.gshockapi.model.StepCounterData
 import androidx.compose.foundation.layout.width
 import org.avmedia.gshockapi.WatchInfo
-import AppText
-import AppTextLarge
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,9 +14,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Divider
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,13 +35,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.R
+import org.avmedia.gshockGoogleSync.theme.TelemetryValueTextStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
+import org.avmedia.gshockGoogleSync.ui.common.AppHeroCard
+import org.avmedia.gshockGoogleSync.ui.common.SectionHeader
 import java.util.Calendar
 import java.util.Locale
 
@@ -59,52 +66,44 @@ internal fun StepCounterContent(
     isDwH5600: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp)
-        ) {
-            // Card title
-            AppTextLarge(
-                text = stringResource(id = R.string.steps),
-                modifier = Modifier.fillMaxWidth()
-            )
+    val currentSteps = state.stepCounterData.currentDaySteps ?: 0
+    val calories = state.stepCounterData.h5600?.energyKcal?.toFloat() ?: state.calories
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ── TODAY section ──────────────────────────────────────────
-            SectionLabel(text = stringResource(id = R.string.today))
-            Spacer(modifier = Modifier.height(8.dp))
-
-            val dw = isDwH5600
-            val currentSteps = state.stepCounterData.currentDaySteps ?: 0
-            val gauge: @Composable () -> Unit = {
-                StepsProgressRing(
-                    modifier = Modifier.size(120.dp),
-                    currentSteps = currentSteps,
-                    goal = state.stepGoal,
-                    distanceKm = state.distanceKm,
-                    calories = state.stepCounterData.h5600?.energyKcal?.toFloat() ?: state.calories
+    if (isDwH5600) {
+        // DW-H5600: compact hero card with the gauge on the left and 24-hour bars on the right
+        AppHeroCard(modifier = modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(id = R.string.steps),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-            }
-
-            if (dw) {
-                // DW-H5600: the gauge on the left, the hourly steps on the right, in one panel
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .padding(vertical = 4.dp),
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        gauge()
+                        SectionLabel(text = stringResource(id = R.string.today))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        StepsProgressRing(
+                            modifier = Modifier.size(120.dp),
+                            currentSteps = currentSteps,
+                            goal = state.stepGoal,
+                            strokeWidth = 10.dp,
+                            distanceKm = state.distanceKm,
+                            calories = calories,
+                        )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -113,46 +112,121 @@ internal fun StepCounterContent(
                         DwHourlyBars(data = state.stepCounterData)
                     }
                 }
-            } else {
-                Box(
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // ── TODAY hero card ──────────────────────────────────────────
+            AppHeroCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    gauge()
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                SectionDivider()
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ── HOURLY section (ABL-100) ──
-                SectionLabel(text = stringResource(id = R.string.hourly))
-                Spacer(modifier = Modifier.height(8.dp))
-                val hourly = state.stepCounterData.hourlySteps.filterNotNull().takeLast(10)
-                if (hourly.isEmpty() || hourly.all { it == 0 }) {
-                    EmptyHistory()
-                } else {
-                    StepsBarChart(values = hourly, labels = hourlyTimeLabels(hourly.size))
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                SectionDivider()
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ── DAILY section: shown only when there is history to show ──
-                val dailyHistory = state.stepCounterData.dailyHistory.filterNotNull().takeLast(6)
-                if (dailyHistory.isNotEmpty()) {
-                    val daily = dailyHistory + (state.stepCounterData.currentDaySteps ?: 0)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SectionDivider()
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SectionLabel(text = stringResource(id = R.string.daily))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    StepsBarChart(values = daily, labels = dailyLabels(daily.size))
+                    SectionLabel(text = stringResource(id = R.string.today))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        StepsProgressRing(
+                            modifier = Modifier.size(144.dp),
+                            currentSteps = currentSteps,
+                            goal = state.stepGoal,
+                            strokeWidth = 11.dp,
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HealthStatPill(
+                            icon = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                            value = String.format(Locale.US, "%.1f km", state.distanceKm),
+                            modifier = Modifier.weight(1f),
+                        )
+                        HealthStatPill(
+                            icon = Icons.Rounded.LocalFireDepartment,
+                            value = String.format(Locale.US, "%.0f kcal", calories),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
+
+            // ── HOURLY card (ABL-100) ────────────────────────────────────
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SectionLabel(text = stringResource(id = R.string.hourly))
+                    val hourly = state.stepCounterData.hourlySteps.filterNotNull().takeLast(10)
+                    if (hourly.isEmpty() || hourly.all { it == 0 }) {
+                        EmptyHistory()
+                    } else {
+                        StepsBarChart(values = hourly, labels = hourlyTimeLabels(hourly.size))
+                    }
+                }
+            }
+
+            // ── DAILY card: shown only when there is history to show ─────
+            val dailyHistory = state.stepCounterData.dailyHistory.filterNotNull().takeLast(6)
+            if (dailyHistory.isNotEmpty()) {
+                val daily = dailyHistory + currentSteps
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SectionLabel(text = stringResource(id = R.string.daily))
+                        StepsBarChart(values = daily, labels = dailyLabels(daily.size))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HealthStatPill(
+    icon: ImageVector,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = value,
+                style = TelemetryValueTextStyle,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
@@ -182,30 +256,17 @@ private fun DwHourlyBars(data: StepCounterData) {
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-private fun SectionDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        thickness = 0.5.dp
-    )
+    SectionHeader(title = text)
 }
 
 @Composable
 private fun StepsProgressRing(
     currentSteps: Int,
     goal: Int,
-    distanceKm: Float,
-    calories: Float,
     modifier: Modifier = Modifier,
+    strokeWidth: Dp = 11.dp,
+    distanceKm: Float? = null,
+    calories: Float? = null,
 ) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -213,11 +274,11 @@ private fun StepsProgressRing(
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 10.dp.toPx()
+            val strokePx = strokeWidth.toPx()
             val diameter = size.minDimension
             val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
             val arcSize = Size(diameter, diameter)
-            val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+            val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
 
             drawArc(
                 color = trackColor,
@@ -241,28 +302,35 @@ private fun StepsProgressRing(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(top = 16.dp)
+            modifier = Modifier.padding(top = 18.dp),
         ) {
-            AppText(text = currentSteps.toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(
+                text = currentSteps.toString(),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Text(
                 text = "of $goal steps",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = String.format(Locale.US, "%.1f km", distanceKm),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = String.format(Locale.US, "%.0f kcal", calories),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold
-                )
+            if (distanceKm != null && calories != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = String.format(Locale.US, "%.1f km", distanceKm),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%.0f kcal", calories),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }

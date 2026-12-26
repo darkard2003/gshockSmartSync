@@ -33,11 +33,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.unit.dp
 import org.avmedia.gshockGoogleSync.R
-import org.avmedia.gshockGoogleSync.theme.GShockSmartSyncTheme
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
 import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.ScreenTitle
+import org.avmedia.gshockGoogleSync.ui.common.SyncProgressBar
 import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.model.StepCounterData
 
@@ -62,28 +62,26 @@ fun HealthScreen() {
         onDispose { healthViewModel.onScreenHidden() }
     }
 
-    GShockSmartSyncTheme {
-        HealthContent(
-            state = state,
-            isH5600 = isH5600,
-            waitingForLifeLog = waitingForLifeLog,
-            onOpenProfile = { showProfileDialog = true },
-            h5600Extras = {
-                // DW-H5600 LifeLog details (nothing is shown for other watches)
-                DwH5600LifeLogCard(
-                    data = state.stepCounterData,
-                    lifeLogLoading = state.lifeLogLoading,
-                    modifier = Modifier.fillMaxWidth()
-                )
+    HealthContent(
+        state = state,
+        isH5600 = isH5600,
+        waitingForLifeLog = waitingForLifeLog,
+        onOpenProfile = { showProfileDialog = true },
+        h5600Extras = {
+            // DW-H5600 LifeLog details (nothing is shown for other watches)
+            DwH5600LifeLogCard(
+                data = state.stepCounterData,
+                lifeLogLoading = state.lifeLogLoading,
+                modifier = Modifier.fillMaxWidth()
+            )
 
-                // Week and month charts, calendar and export of what the watch has delivered so far
-                if (isH5600) {
-                    org.avmedia.gshockGoogleSync.ui.health.history.HistorySection(Modifier.fillMaxWidth())
-                    org.avmedia.gshockGoogleSync.ui.health.history.WorkoutsSection(Modifier.fillMaxWidth())
-                }
-            },
-        )
-    }
+            // Week and month charts, calendar and export of what the watch has delivered so far
+            if (isH5600) {
+                org.avmedia.gshockGoogleSync.ui.health.history.HistorySection(Modifier.fillMaxWidth())
+                org.avmedia.gshockGoogleSync.ui.health.history.WorkoutsSection(Modifier.fillMaxWidth())
+            }
+        },
+    )
 
     // Exercise profile dialog — shown when user taps the Profile button
     if (showProfileDialog && !isH5600) {
@@ -107,6 +105,7 @@ internal fun HealthContent(
                 stringResource(id = R.string.health),
                 Modifier
             )
+            SyncProgressBar(visible = state.updating || state.lifeLogLoading)
 
             if (waitingForLifeLog) {
                 Box(
@@ -158,14 +157,6 @@ internal fun HealthContent(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-            }
-
-            if (state.updating) {
-                Text(
-                    text = stringResource(id = R.string.updating),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
             }
         }
     }

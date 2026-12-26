@@ -1,17 +1,15 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
-import AppSwitch
-import AppText
-import AppTextLarge
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,20 +19,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import org.avmedia.gshockGoogleSync.ui.common.AppCard
+import org.avmedia.gshockGoogleSync.ui.common.AppCardGroup
+import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
-import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.CardGroupDivider
+import org.avmedia.gshockGoogleSync.ui.common.SectionHeader
+import org.avmedia.gshockGoogleSync.ui.common.SegmentedOptionRow
+import org.avmedia.gshockGoogleSync.ui.common.SoundTogglePill
 import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
 import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
+import org.avmedia.gshockGoogleSync.ui.common.VibrationTogglePill
 import org.avmedia.gshockapi.io.NotificationSoundCodec
 
 private enum class Picker { Pattern }
 
-/** Sound and vibration mode, per-event switches and the sound pattern (0x42); language and off at night (0x3D). */
+private val TOGGLE_COLUMN_WIDTH = 52.dp
+
+/** Sound and vibration mode, per-event pills and the sound pattern (0x42); language and off at night (0x3D). */
 @Composable
 fun NotificationSettingsScreen(
     onBack: () -> Unit,
@@ -81,33 +86,60 @@ internal fun NotificationSettingsContent(
                 .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AppText(text = NOTIFICATION_SOUNDS_INTRO, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-            ModeRow("Sound", s?.soundMode, can && s != null, onSoundMode)
-            ModeRow("Vibration", s?.vibrationMode, can && s != null, onVibrationMode)
-            // The GBX-H5600 sends no pattern byte: the row is hidden then (a read that failed still shows "-").
-            if (s == null || s.pattern != null) {
-                ValueRow("Sound pattern", s?.pattern?.let { NotificationSoundCodec.PATTERNS[it] } ?: "-", can && s != null) { picker = Picker.Pattern }
+            Text(
+                text = NOTIFICATION_SOUNDS_INTRO,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+            AppCardGroup {
+                ModeRowContent("Sound", s?.soundMode, can && s != null, onSoundMode)
+                CardGroupDivider()
+                ModeRowContent("Vibration", s?.vibrationMode, can && s != null, onVibrationMode)
+                // The GBX-H5600 sends no pattern byte: the row is hidden then (a read that failed still shows "-").
+                if (s == null || s.pattern != null) {
+                    CardGroupDivider()
+                    ValueRowContent(
+                        title = "Sound pattern",
+                        value = s?.pattern?.let { NotificationSoundCodec.PATTERNS[it] } ?: "-",
+                        enabled = can && s != null,
+                    ) { picker = Picker.Pattern }
+                }
             }
             val soundCustom = s?.soundMode == NotificationSoundCodec.CUSTOM
             val vibrationCustom = s?.vibrationMode == NotificationSoundCodec.CUSTOM
-            // Per-event switches only in Custom: in Off or On they do nothing and only looked like "all off".
+            // Per-event toggles only in Custom: in Off or On they do nothing and only looked like "all off".
             if (s != null && (soundCustom || vibrationCustom)) {
-                AppText(text = "Custom: choose per event", fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                NotificationSoundCodec.EVENTS.forEachIndexed { event, name ->
-                    EventRow(
-                        name = name,
-                        sound = if (soundCustom) s.soundOn(event) else null,
-                        vibration = if (vibrationCustom) s.vibrationOn(event) else null,
-                        enabled = can,
-                        onSound = { onSoundEvent(event, it) },
-                        onVibration = { onVibrationEvent(event, it) },
-                    )
+                SectionHeader(
+                    title = "Custom: choose per event",
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 0.dp),
+                )
+                AppCardGroup {
+                    EventMatrixHeader(showSound = soundCustom, showVibration = vibrationCustom)
+                    NotificationSoundCodec.EVENTS.forEachIndexed { event, name ->
+                        CardGroupDivider()
+                        EventRowContent(
+                            name = name,
+                            sound = if (soundCustom) s.soundOn(event) else null,
+                            vibration = if (vibrationCustom) s.vibrationOn(event) else null,
+                            enabled = can,
+                            onSound = { onSoundEvent(event, it) },
+                            onVibration = { onVibrationEvent(event, it) },
+                        )
+                    }
                 }
             }
             val text = if (ui.working) "Talking to the watch..." else ui.message
-            if (text != null) AppText(text = text, modifier = Modifier.padding(12.dp))
+            if (text != null) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
         }
         ButtonsRow(buttons = listOf(ButtonData("Read again", onRefresh, enabled = can)))
     }
@@ -148,26 +180,69 @@ internal const val NOTIFICATION_SOUNDS_INTRO =
     "How the watch beeps and vibrates for calls, notifications, alerts, timers, the step reminder and the goal."
 
 /** The three modes in the order a person reads them; the values are the watch's (0 off, 2 on, 1 custom). */
-internal val MODE_CHOICES = listOf(0 to "Off", 2 to "On (all events)", NotificationSoundCodec.CUSTOM to "Custom (per event)")
+internal val MODE_CHOICES = listOf(0 to "Off", 2 to "All events", NotificationSoundCodec.CUSTOM to "Custom")
 
 @Composable
-private fun ModeRow(title: String, mode: Int?, enabled: Boolean, onChoose: (Int) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
-        AppTextLarge(text = title)
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            MODE_CHOICES.forEach { (value, label) ->
-                FilterChip(
-                    selected = mode == value, enabled = enabled, onClick = { onChoose(value) },
-                    label = { Text(label) }, modifier = Modifier.padding(end = 6.dp),
-                )
-            }
+private fun ModeRowContent(title: String, mode: Int?, enabled: Boolean, onChoose: (Int) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        SegmentedOptionRow(
+            options = MODE_CHOICES.map { it.second },
+            selectedIndex = MODE_CHOICES.indexOfFirst { it.first == mode },
+            onOptionSelected = { index -> onChoose(MODE_CHOICES[index].first) },
+            enabled = enabled,
+        )
+    }
+}
+
+@Composable
+private fun EventMatrixHeader(showSound: Boolean, showVibration: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "Event",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (showSound) {
+            Text(
+                text = "Sound",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(TOGGLE_COLUMN_WIDTH),
+            )
+        }
+        if (showVibration) {
+            Text(
+                text = "Vibrate",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(TOGGLE_COLUMN_WIDTH),
+            )
         }
     }
 }
 
-/** One event; a null switch is not shown (its mode is not Custom). */
+/** One event row with compact icon toggle pills; a null pill is not shown (its mode is not Custom). */
 @Composable
-private fun EventRow(
+private fun EventRowContent(
     name: String,
     sound: Boolean?,
     vibration: Boolean?,
@@ -175,18 +250,43 @@ private fun EventRow(
     onSound: (Boolean) -> Unit,
     onVibration: (Boolean) -> Unit,
 ) {
-    AppCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            AppTextLarge(text = name)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                if (sound != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppText(text = "Sound", modifier = Modifier.padding(end = 8.dp))
-                    AppSwitch(checked = sound, onCheckedChange = onSound, enabled = enabled)
-                }
-                if (vibration != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    AppText(text = "Vibration", modifier = Modifier.padding(end = 8.dp))
-                    AppSwitch(checked = vibration, onCheckedChange = onVibration, enabled = enabled)
-                }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (sound != null) {
+            Box(
+                modifier = Modifier.width(TOGGLE_COLUMN_WIDTH),
+                contentAlignment = Alignment.Center,
+            ) {
+                SoundTogglePill(
+                    checked = sound,
+                    onCheckedChange = onSound,
+                    contentDescription = "$name sound",
+                    enabled = enabled,
+                )
+            }
+        }
+        if (vibration != null) {
+            Box(
+                modifier = Modifier.width(TOGGLE_COLUMN_WIDTH),
+                contentAlignment = Alignment.Center,
+            ) {
+                VibrationTogglePill(
+                    checked = vibration,
+                    onCheckedChange = onVibration,
+                    contentDescription = "$name vibration",
+                    enabled = enabled,
+                )
             }
         }
     }

@@ -2,7 +2,6 @@ package org.avmedia.gshockGoogleSync.plugins
 
 import AppSwitch
 import AppText
-import AppTextLarge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,8 +30,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import org.avmedia.gshockGoogleSync.ui.common.AppButton
 import org.avmedia.gshockGoogleSync.ui.common.AppButtonStyle
 import org.avmedia.gshockGoogleSync.ui.common.AppCard
-import org.avmedia.gshockGoogleSync.ui.common.HorizontalSeparator
+import org.avmedia.gshockGoogleSync.ui.common.AppCardGroup
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.ButtonData
+import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
+import org.avmedia.gshockGoogleSync.ui.common.CardGroupDivider
 import org.avmedia.gshockGoogleSync.ui.common.PreviewContainer
 import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.smartsync.plugin.api.PluginAccess
@@ -102,22 +105,31 @@ internal fun PluginsContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (rows.isEmpty()) AppText(text = "No plugins in this app.", modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
-            rows.forEach { r ->
-                PluginCard(
-                    r.plugin, r.status, r.on, onSwitch = { onSwitch(r.id, it) }, onOpen = { onOpen(r.id) },
-                    onStatus = if (r.on && r.needsPermission) ({ onGrant(r.id) }) else null,
-                )
+            if (rows.isNotEmpty()) {
+                AppCardGroup {
+                    rows.forEachIndexed { index, r ->
+                        if (index > 0) CardGroupDivider()
+                        PluginRowContent(
+                            r.plugin, r.status, r.on, onSwitch = { onSwitch(r.id, it) }, onOpen = { onOpen(r.id) },
+                            onStatus = if (r.on && r.needsPermission) ({ onGrant(r.id) }) else null,
+                        )
+                    }
+                }
             }
-            leftOver.sorted().forEach { id ->
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AppText(text = "Data of $id, a plugin no longer in this app", fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { onDeleteLeftOver(id) }) { Text("Delete") }
+            val sortedLeftOver = leftOver.sorted()
+            if (sortedLeftOver.isNotEmpty()) {
+                AppCardGroup {
+                    sortedLeftOver.forEachIndexed { index, id ->
+                        if (index > 0) CardGroupDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppText(text = "Data of $id, a plugin no longer in this app", fontSize = 14.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { onDeleteLeftOver(id) }) { Text("Delete") }
+                        }
                     }
                 }
             }
@@ -158,20 +170,46 @@ internal fun PluginDetailsPage(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PluginIconView(row.plugin.icon)
-                        HorizontalSeparator(width = 8.dp)
-                        AppTextLarge(text = row.plugin.name, modifier = Modifier.weight(1f))
-                        AppText(text = versionOf(row.plugin), fontSize = 12.sp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PluginIconView(row.plugin.icon, active = row.on)
+                        Text(
+                            text = row.plugin.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = versionOf(row.plugin),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     PluginDetails.description(row.plugin).takeIf { it.isNotBlank() }?.let {
-                        AppText(text = it, fontSize = 14.sp)
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        AppText(text = row.status, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(
+                            text = row.status,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
                         AppSwitch(checked = row.on, onCheckedChange = onSwitch)
                     }
-                    PluginDetails.needs(row.plugin)?.let { AppText(text = it, fontSize = 14.sp) }
+                    PluginDetails.needs(row.plugin)?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     PluginDetails.guide(row.plugin)?.let { url ->
                         TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text("Guide") }
                     }
@@ -185,28 +223,25 @@ internal fun PluginDetailsPage(
                 )
             }
             AppCard(modifier = Modifier.fillMaxWidth()) { PluginDetailSections(PluginDetails.sections(row.plugin, worksWith)) }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (onOpenScreen != null) {
-                    AppButton(
-                        text = "Open",
-                        onClick = onOpenScreen,
-                        style = AppButtonStyle.Tonal,
-                    )
-                }
-                // Only while off: a running plugin would write its data again at once.
-                AppButton(
-                    text = "Delete its data",
-                    onClick = { confirm = true },
-                    enabled = !row.on,
-                    style = AppButtonStyle.Outlined,
+            if (row.on) {
+                Text(
+                    text = "Turn it off to delete its data.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            if (row.on) AppText(text = "Turn it off to delete its data.", fontSize = 12.sp, modifier = Modifier.padding(horizontal = 4.dp))
             Spacer(modifier = Modifier.height(16.dp))
         }
+        ButtonsRow(
+            buttons = buildList {
+                if (onOpenScreen != null) {
+                    add(ButtonData("Open", onOpenScreen, style = AppButtonStyle.Tonal))
+                }
+                // Only while off: a running plugin would write its data again at once.
+                add(ButtonData("Delete its data", { confirm = true }, enabled = !row.on, style = AppButtonStyle.Outlined))
+            }
+        )
     }
     if (confirm) {
         AlertDialog(

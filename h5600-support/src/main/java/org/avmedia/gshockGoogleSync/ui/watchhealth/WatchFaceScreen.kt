@@ -1,12 +1,13 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
-import AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -16,9 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.avmedia.gshockGoogleSync.ui.common.AppCardGroup
+import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
-import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.CardGroupDivider
 import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
 import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.WatchFaceCodec
@@ -57,23 +60,33 @@ fun WatchFaceContent(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            ValueRow(
-                title = "Face",
-                value = face?.let { WatchFaceCodec.faceName(it.face) } ?: "-",
-                enabled = idle,
-                onClick = { facePicker = true },
-            )
-            if (face?.face == WatchFaceCodec.CUSTOM_FACE) {
-                ValueRow(
-                    title = "Top right shows",
-                    value = WatchFaceCodec.itemName(face.items[WatchFaceCodec.TOP_RIGHT_SLOT - 1]),
+            AppCardGroup {
+                ValueRowContent(
+                    title = "Face",
+                    value = face?.let { WatchFaceCodec.faceName(it.face) } ?: "-",
                     enabled = idle,
-                    note = "The other places of the custom face cannot be changed.",
-                    onClick = { topRightPicker = true },
+                    onClick = { facePicker = true },
                 )
+                if (face?.face == WatchFaceCodec.CUSTOM_FACE) {
+                    CardGroupDivider()
+                    ValueRowContent(
+                        title = "Top right shows",
+                        value = WatchFaceCodec.itemName(face.items[WatchFaceCodec.TOP_RIGHT_SLOT - 1]),
+                        enabled = idle,
+                        note = "The other places of the custom face cannot be changed.",
+                        onClick = { topRightPicker = true },
+                    )
+                }
             }
             val text = if (ui.working) "Talking to the watch..." else ui.message
-            if (text != null) AppText(text = text, modifier = Modifier.padding(12.dp))
+            if (text != null) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
         }
         ButtonsRow(
             buttons = listOf(

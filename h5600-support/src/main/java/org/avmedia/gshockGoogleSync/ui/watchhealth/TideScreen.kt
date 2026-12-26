@@ -1,6 +1,5 @@
 package org.avmedia.gshockGoogleSync.ui.watchhealth
 
-import AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,9 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.avmedia.gshockGoogleSync.ui.common.AppCardGroup
+import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
 import org.avmedia.gshockGoogleSync.ui.common.ButtonsRow
-import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
+import org.avmedia.gshockGoogleSync.ui.common.CardGroupDivider
+import org.avmedia.gshockGoogleSync.ui.common.SectionHeader
 import org.avmedia.gshockGoogleSync.ui.common.SubScreenPreviewWrapper
 import org.avmedia.gshockGoogleSync.ui.common.ThemePreviews
 import org.avmedia.gshockapi.io.TidePointText
@@ -84,15 +86,21 @@ fun TideContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             TideSection("On the watch")
-            ValueRow("Shows", setting?.let { TideSettingCodec.sourceName(it.source) } ?: "-", idle) { sourcePicker = true }
-            ValueRow("Height unit", setting?.let { HEIGHT_UNITS[if (it.feet) 1 else 0] } ?: "-", idle) { unitPicker = true }
+            AppCardGroup {
+                ValueRowContent("Shows", setting?.let { TideSettingCodec.sourceName(it.source) } ?: "-", idle) { sourcePicker = true }
+                CardGroupDivider()
+                ValueRowContent("Height unit", setting?.let { HEIGHT_UNITS[if (it.feet) 1 else 0] } ?: "-", idle) { unitPicker = true }
+            }
             TideSection("Your own points")
-            (1..TideUserPointCodec.POINTS).forEach { n ->
-                val p = ui.points[n - 1]
-                val name = ui.names[n - 1].ifBlank { "Point $n" }
-                // A point nobody set holds the watch's factory values: those are not shown as if they were a place.
-                val set = p?.takeUnless(TideUserPointCodec::isFactory)
-                ValueRow(name, set?.let { "%02d:%02d".format(it.hour, it.minute) } ?: "Not set", idle, note = set?.let { pointNote(it) }) { editing = n }
+            AppCardGroup {
+                (1..TideUserPointCodec.POINTS).forEach { n ->
+                    if (n > 1) CardGroupDivider()
+                    val p = ui.points[n - 1]
+                    val name = ui.names[n - 1].ifBlank { "Point $n" }
+                    // A point nobody set holds the watch's factory values: those are not shown as if they were a place.
+                    val set = p?.takeUnless(TideUserPointCodec::isFactory)
+                    ValueRowContent(name, set?.let { "%02d:%02d".format(it.hour, it.minute) } ?: "Not set", idle, note = set?.let { pointNote(it) }) { editing = n }
+                }
             }
             TideSection("Port from open data")
             ValueRow("Send a port", ">", idle, note = "Belgian and nearby gauges, or your own constants") { stationPicker = true }
@@ -101,7 +109,14 @@ fun TideContent(
                 Text(TIDE_CREDIT_LINE, fontSize = 12.sp)
             }
             val text = if (ui.working && ui.message == null) "Talking to the watch..." else ui.message
-            if (text != null) AppText(text = text, modifier = Modifier.padding(12.dp))
+            if (text != null) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
+            }
         }
         ButtonsRow(buttons = listOf(ButtonData("Read again", onRefresh, enabled = !ui.working)))
     }
@@ -150,7 +165,10 @@ fun TideContent(
 
 @Composable
 private fun TideSection(title: String) {
-    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp))
+    SectionHeader(
+        title = title,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp),
+    )
 }
 
 private fun pointNote(p: TideUserPointCodec.Point): String =

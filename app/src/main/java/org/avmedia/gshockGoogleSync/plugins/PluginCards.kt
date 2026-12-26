@@ -2,14 +2,16 @@ package org.avmedia.gshockGoogleSync.plugins
 
 import AppSwitch
 import AppText
-import AppTextLarge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material3.Icon
@@ -21,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,14 +100,31 @@ internal fun onSummary(states: Map<String, PluginState>, count: Int): String {
     return "$on on"
 }
 
-/** A plugin's icon, 28 dp in the app's accent; the host's plugin icon when it gives none. */
+/** A plugin's icon inside a 40 dp rounded tonal badge matching ActionItem; the host's plugin icon when it gives none. */
 @Composable
-internal fun PluginIconView(icon: PluginIcon?, modifier: Modifier = Modifier) {
-    val tint = MaterialTheme.colorScheme.primary
-    val m = modifier.size(28.dp)
-    when (val shown = iconOf(icon)) {
-        is PluginIcon.Drawable -> Icon(painterResource(shown.id), contentDescription = null, tint = tint, modifier = m)
-        is PluginIcon.Vector -> Icon(shown.image, contentDescription = null, tint = tint, modifier = m)
+internal fun PluginIconView(icon: PluginIcon?, modifier: Modifier = Modifier, active: Boolean = true) {
+    val containerColor = if (active) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val tint = if (active) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val m = Modifier.size(22.dp)
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (val shown = iconOf(icon)) {
+            is PluginIcon.Drawable -> Icon(painterResource(shown.id), contentDescription = null, tint = tint, modifier = m)
+            is PluginIcon.Vector -> Icon(shown.image, contentDescription = null, tint = tint, modifier = m)
+        }
     }
 }
 
@@ -137,12 +157,50 @@ internal fun PluginActionCard(plugin: WatchPlugin, on: Boolean, onSwitch: (Boole
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PluginIconView(plugin.icon)
-                AppTextLarge(text = plugin.name, modifier = Modifier.weight(1f))
+                PluginIconView(plugin.icon, active = on)
+                Text(
+                    text = plugin.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
                 AppSwitch(checked = on, onCheckedChange = onSwitch)
             }
             if (on) ui.ActionsRow(onOpenSettings = onOpenSettings)
         }
+    }
+}
+
+/** One plugin row inside a grouped card: icon, name, version and status, its switch; a tap opens its details page. */
+@Composable
+internal fun PluginRowContent(
+    plugin: WatchPlugin, status: String, on: Boolean, onSwitch: (Boolean) -> Unit, onOpen: (() -> Unit)?,
+    /** A tap on the status line: the permission request again while "Needs permission: ..." shows. */
+    onStatus: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .let { m -> onOpen?.let { m.clickable(onClick = it) } ?: m }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PluginIconView(plugin.icon, active = on)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = plugin.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = listOf(versionOf(plugin), status).filter { it.isNotBlank() }.joinToString("  ·  "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = onStatus?.let { Modifier.clickable(onClick = it) } ?: Modifier,
+            )
+        }
+        AppSwitch(checked = on, onCheckedChange = onSwitch)
     }
 }
 
@@ -154,30 +212,7 @@ internal fun PluginCard(
     onStatus: (() -> Unit)? = null,
 ) {
     AppCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .let { m -> onOpen?.let { m.clickable(onClick = it) } ?: m }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PluginIconView(plugin.icon)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = plugin.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = listOf(versionOf(plugin), status).filter { it.isNotBlank() }.joinToString("  ·  "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = onStatus?.let { Modifier.clickable(onClick = it) } ?: Modifier,
-                )
-            }
-            AppSwitch(checked = on, onCheckedChange = onSwitch)
-        }
+        PluginRowContent(plugin, status, on, onSwitch, onOpen, onStatus)
     }
 }
 
