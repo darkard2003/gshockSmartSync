@@ -126,14 +126,12 @@ class CalendarEvents @Inject constructor(
             set(Calendar.MILLISECOND, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MINUTE, 0)
-            set(Calendar.HOUR, 0)
+            set(Calendar.HOUR_OF_DAY, 0)
         }
 
         return """
             (${CalendarContract.Events.DTEND} >= ${calendar.timeInMillis}
             or ${CalendarContract.Events.RRULE} IS NOT NULL)
-            and (${CalendarContract.Events.CALENDAR_ACCESS_LEVEL} = ?
-            or ${CalendarContract.Events.HAS_ALARM} = "1")
         """.trimIndent()
     }
 
