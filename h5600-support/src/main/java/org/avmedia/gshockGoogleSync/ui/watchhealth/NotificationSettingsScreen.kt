@@ -19,9 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import org.avmedia.gshockGoogleSync.h5600.R
 import org.avmedia.gshockGoogleSync.ui.common.AppCardGroup
 import org.avmedia.gshockGoogleSync.ui.common.AppSubScreen
 import org.avmedia.gshockGoogleSync.ui.common.ButtonData
@@ -214,14 +216,14 @@ private fun EventMatrixHeader(showSound: Boolean, showVibration: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = "Event",
+            text = stringResource(R.string.notification_matrix_event),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
         if (showSound) {
             Text(
-                text = "Sound",
+                text = stringResource(R.string.notification_matrix_sound),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -230,7 +232,7 @@ private fun EventMatrixHeader(showSound: Boolean, showVibration: Boolean) {
         }
         if (showVibration) {
             Text(
-                text = "Vibrate",
+                text = stringResource(R.string.notification_matrix_vibrate),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -271,7 +273,7 @@ private fun EventRowContent(
                 SoundTogglePill(
                     checked = sound,
                     onCheckedChange = onSound,
-                    contentDescription = "$name sound",
+                    contentDescription = stringResource(R.string.notification_toggle_sound_cd, name),
                     enabled = enabled,
                 )
             }
@@ -284,7 +286,7 @@ private fun EventRowContent(
                 VibrationTogglePill(
                     checked = vibration,
                     onCheckedChange = onVibration,
-                    contentDescription = "$name vibration",
+                    contentDescription = stringResource(R.string.notification_toggle_vibration_cd, name),
                     enabled = enabled,
                 )
             }

@@ -47,10 +47,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -98,9 +99,11 @@ fun PreConnectionScreen(
         androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
 
     val timeoutJob = remember { mutableStateOf<Job?>(null) }
+    val pendingBondAddress = remember { mutableStateOf<String?>(null) }
 
     val handleSuccessfulPairing = { device: BluetoothDevice ->
         timeoutJob.value?.cancel()
+        pendingBondAddress.value = null
         val deviceLog: Map<String, String> = CompanionDeviceHelper.createDeviceLog(device)
         Timber.i("Pairing success detected: $deviceLog")
 
@@ -134,13 +137,19 @@ fun PreConnectionScreen(
                         BOND_STATE_NONE
                     )
 
-                    if (device != null) {
+                    val expectedAddress = pendingBondAddress.value
+                    if (
+                        device != null &&
+                        expectedAddress != null &&
+                        device.address.equals(expectedAddress, ignoreCase = true)
+                    ) {
                         when (bondState) {
                             BOND_STATE_BONDING -> ptrConnectionViewModel.setPairing(true)
                             BOND_STATE_BONDED -> handleSuccessfulPairing(device)
                             BOND_STATE_NONE ->
                                 if (prevBondState == BOND_STATE_BONDING) {
                                     timeoutJob.value?.cancel()
+                                    pendingBondAddress.value = null
                                     ptrConnectionViewModel.setPairing(false)
                                     WatchList.pairingEnded()
                                 }
@@ -151,15 +160,17 @@ fun PreConnectionScreen(
         }
 
         val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            context.registerReceiver(receiver, filter)
-        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
 
         onDispose {
             context.unregisterReceiver(receiver)
             timeoutJob.value?.cancel()
+            pendingBondAddress.value = null
         }
     }
 
@@ -173,6 +184,7 @@ fun PreConnectionScreen(
 
                 if (device.bondState != BluetoothDevice.BOND_BONDED) {
                     Timber.i("Starting OS pairing (createBond) for ${device.address}")
+                    pendingBondAddress.value = device.address?.uppercase()
                     ptrConnectionViewModel.setPairing(true)
                     val bondStarted = device.createBond()
                     Timber.i("OS pairing request for ${device.address} accepted=$bondStarted")
@@ -181,6 +193,7 @@ fun PreConnectionScreen(
                     timeoutJob.value = scope.launch {
                         delay(PAIRING_TIMEOUT_MS)
                         Timber.w("Pairing timed out")
+                        pendingBondAddress.value = null
                         ptrConnectionViewModel.setPairing(false)
                         WatchList.pairingEnded()
                     }
@@ -188,6 +201,7 @@ fun PreConnectionScreen(
             }
         } else {
             Timber.i("CDM Association cancelled by user")
+            pendingBondAddress.value = null
             ptrConnectionViewModel.setPairing(false)
             WatchList.pairingEnded()
         }
@@ -261,17 +275,6 @@ internal fun PreConnectionContent(
     onAddWatch: () -> Unit,
     bannerSlot: @Composable () -> Unit = {},
 ) {
-    val transition = rememberInfiniteTransition("pair_pulse")
-    val pulseAlpha by transition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.72f,
-        animationSpec = infiniteRepeatable(
-            tween(1100, easing = LinearEasing),
-            RepeatMode.Reverse
-        ),
-        label = "pulseAlpha",
-    )
-
     val isBusy = isConnecting || isPairing
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -283,9 +286,9 @@ internal fun PreConnectionContent(
             ScreenTitle(
                 text = "G-Shock Smart Sync",
                 subtitle = when {
-                    isPairing -> "Pairing watch…"
-                    isConnecting -> "Connecting to watch…"
-                    pairedDevices.isEmpty() -> "Ready to pair a watch"
+                    isPairing -> stringResource(R.string.pairing_watch_status)
+                    isConnecting -> stringResource(R.string.connecting_watch_status)
+                    pairedDevices.isEmpty() -> stringResource(R.string.ready_to_pair_watch)
                     else -> watchName
                 },
                 trailing = {
@@ -328,20 +331,51 @@ internal fun PreConnectionContent(
                     }
                 }
 
-                AppButton(
-                    text = stringResource(R.string.add_watch),
-                    onClick = onAddWatch,
+                AddWatchButton(
+                    shouldPulse = pairedDevices.isEmpty(),
                     enabled = !isConnecting,
                     isLoading = isPairing,
-                    style = AppButtonStyle.Primary,
-                    icon = Icons.Rounded.Add,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (pairedDevices.isEmpty()) pulseAlpha else 1f),
+                    onClick = onAddWatch,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
     }
+}
+
+@Composable
+private fun AddWatchButton(
+    shouldPulse: Boolean,
+    enabled: Boolean,
+    isLoading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pulseModifier = if (shouldPulse) {
+        val transition = rememberInfiniteTransition("pair_pulse")
+        val pulseAlphaState = transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.72f,
+            animationSpec = infiniteRepeatable(
+                tween(1100, easing = LinearEasing),
+                RepeatMode.Reverse,
+            ),
+            label = "pulseAlpha",
+        )
+        Modifier.graphicsLayer { alpha = pulseAlphaState.value }
+    } else {
+        Modifier
+    }
+
+    AppButton(
+        text = stringResource(R.string.add_watch),
+        onClick = onClick,
+        enabled = enabled,
+        isLoading = isLoading,
+        style = AppButtonStyle.Primary,
+        icon = Icons.Rounded.Add,
+        modifier = modifier.then(pulseModifier),
+    )
 }
 
 @ThemePreviews

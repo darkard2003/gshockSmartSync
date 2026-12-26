@@ -75,6 +75,11 @@ internal fun AlarmListContent(
 @Composable
 fun AlarmsScreen(alarmViewModel: AlarmViewModel = hiltViewModel()) {
     val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(alarmViewModel) {
+        alarmViewModel.events.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
     val alarms by alarmViewModel.alarms.collectAsState()
     val isModified by alarmViewModel.isModified.collectAsState()
     val isLoading by alarmViewModel.isLoading.collectAsState()
@@ -121,10 +126,10 @@ internal fun AlarmsContent(
             ScreenTitle(
                 text = stringResource(id = R.string.watch_alarms),
                 subtitle = when {
-                    isSendingToWatch -> "Sending alarms to watch…"
-                    isSendingToPhone -> "Sending alarms to phone…"
-                    isLoading && alarms.isEmpty() -> "Syncing alarms from watch…"
-                    else -> "Tap any alarm time to edit"
+                    isSendingToWatch -> stringResource(id = R.string.sending_alarms_to_watch)
+                    isSendingToPhone -> stringResource(id = R.string.sending_alarms_to_phone)
+                    isLoading && alarms.isEmpty() -> stringResource(id = R.string.syncing_alarms_from_watch)
+                    else -> stringResource(id = R.string.tap_alarm_to_edit)
                 },
             )
             SyncProgressBar(visible = isBusy)

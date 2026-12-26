@@ -347,7 +347,7 @@ fun PermissionGateScreen(
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
         onResult = { results ->
-            granted = results.values.all { it } || allGranted()
+            granted = (results.isNotEmpty() && results.values.all { it }) || allGranted()
             requestedOnce = true
         }
     )
@@ -402,7 +402,7 @@ fun PermissionGateScreen(
                         )
                     }
                     Text(
-                        text = "$title Permission Required",
+                        text = stringResource(R.string.permission_required_title, title),
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
@@ -415,14 +415,14 @@ fun PermissionGateScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     AppButton(
-                        text = "Grant Permission",
+                        text = stringResource(R.string.grant_permission),
                         onClick = { launcher.launch(requiredPermissions.toTypedArray()) },
                         style = AppButtonStyle.Primary,
                         icon = Icons.Rounded.LockOpen,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     AppButton(
-                        text = "Open App Settings",
+                        text = stringResource(R.string.open_app_settings),
                         onClick = {
                             val intent = Intent(
                                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

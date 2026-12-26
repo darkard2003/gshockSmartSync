@@ -39,8 +39,8 @@ fun TimeScreen(
 
     val mark = HomeSnapshotStore.mark(state, System.currentTimeMillis())
     val statusBadge = when {
-        state.isSendingTime -> "Sending time…"
-        state.isSendingTimer -> "Sending timer…"
+        state.isSendingTime -> stringResource(id = R.string.sending_time_short)
+        state.isSendingTimer -> stringResource(id = R.string.sending_timer_short)
         state.updating -> stringResource(id = R.string.updating)
         mark != null -> mark.replaceFirstChar { it.uppercase() }
         else -> null
@@ -67,9 +67,9 @@ internal fun TimeContent(
         Column(modifier = Modifier.fillMaxSize()) {
             TimeTitleRow(
                 subtitle = when {
-                    state.isSendingTime -> "Sending time to watch…"
-                    state.isSendingTimer -> "Sending timer to watch…"
-                    state.updating -> "Syncing from watch…"
+                    state.isSendingTime -> stringResource(id = R.string.sending_time_to_watch)
+                    state.isSendingTimer -> stringResource(id = R.string.sending_timer_to_watch)
+                    state.updating -> stringResource(id = R.string.syncing_from_watch)
                     else -> null
                 },
                 onOpenWatchList = onOpenWatchList,

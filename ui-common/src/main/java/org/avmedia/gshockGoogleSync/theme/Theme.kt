@@ -82,11 +82,6 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 object GShockTheme {
-    val spacing: GShockSpacing
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalGShockSpacing.current
-
     val semanticColors: GShockSemanticColors
         @Composable
         @ReadOnlyComposable
@@ -130,7 +125,6 @@ fun GShockSmartSyncTheme(
     }
 
     CompositionLocalProvider(
-        LocalGShockSpacing provides GShockSpacing(),
         LocalGShockSemanticColors provides semanticColors,
     ) {
         MaterialTheme(

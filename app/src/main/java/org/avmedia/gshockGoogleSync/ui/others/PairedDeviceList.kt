@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +24,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,7 +65,7 @@ fun PairedDeviceList(
                 .padding(vertical = 8.dp),
         ) {
             Text(
-                text = "PAIRED WATCHES",
+                text = stringResource(R.string.paired_watches_header),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -149,7 +149,7 @@ private fun DeviceRow(
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = "Active",
+                            text = stringResource(R.string.watch_active_badge),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
@@ -183,13 +183,7 @@ private fun DeviceRow(
 /** The remove button that unpairs a watch from the app. */
 @Composable
 fun RemoveButton(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .sizeIn(minWidth = 36.dp, minHeight = 36.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick, role = Role.Button),
-        contentAlignment = Alignment.Center,
-    ) {
+    IconButton(onClick = onClick) {
         Icon(
             imageVector = Icons.Rounded.Close,
             contentDescription = stringResource(R.string.remove_watch),

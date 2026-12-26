@@ -14,4 +14,13 @@
     <string name="synced_at">Synced at</string>
     <string name="up_to_date">Up to date</string>
     <string name="workouts_status">Workouts</string>
+    <string name="watch_health_section_profile">Profile</string>
+    <string name="watch_health_section_fitness_hr">Fitness &amp; heart rate</string>
+    <string name="watch_health_section_sleep_night">Sleep &amp; night window</string>
+    <string name="watch_health_section_activity_units">Activity &amp; units</string>
+    <string name="notification_matrix_event">Event</string>
+    <string name="notification_matrix_sound">Sound</string>
+    <string name="notification_matrix_vibrate">Vibrate</string>
+    <string name="notification_toggle_sound_cd">%1$s sound</string>
+    <string name="notification_toggle_vibration_cd">%1$s vibration</string>
 </resources>

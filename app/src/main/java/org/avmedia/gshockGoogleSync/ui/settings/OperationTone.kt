@@ -80,7 +80,7 @@ internal fun OperationalToneContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Vibrate",
+                        text = stringResource(id = R.string.vibrate),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),

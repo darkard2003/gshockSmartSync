@@ -92,9 +92,9 @@ private fun SettingsScaffold(
 ) {
     val isBusy = isLoading || isAutoFilling || isSending
     val statusSubtitle = when {
-        isSending -> "Sending settings to watch…"
-        isAutoFilling -> "Applying recommended settings…"
-        isLoading -> "Syncing settings from watch…"
+        isSending -> stringResource(id = R.string.sending_settings_to_watch)
+        isAutoFilling -> stringResource(id = R.string.applying_recommended_settings)
+        isLoading -> stringResource(id = R.string.syncing_settings_from_watch)
         else -> null
     }
 
